@@ -202,3 +202,15 @@ summary{cursor:pointer;font-weight:800;font-size:17px}details[open] summary{marg
 .card .ft{border-top:1px solid color-mix(in srgb,var(--c) 40%,transparent);padding-top:3.5cqw}
 .card:is(.r4,.r5,.r6):not(.t-manga,.t-full,.t-glass) .plate{background:repeating-linear-gradient(135deg,#ffffff08 0 1px,#0000 1px 6px),linear-gradient(color-mix(in srgb,var(--c) 16%,#17161c),#131217 70%)}
 .card:is(.r4,.r5,.r6):not(.t-manga,.m-glitch) .nm{background:linear-gradient(100deg,#fff 30%,color-mix(in srgb,var(--c) 55%,#fff) 50%,#fff 70%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+/* animated rarity gradients */
+.r0{--edge:linear-gradient(90deg,#8b8d98,#e4e5ee,#8b8d98,#5d5f69,#8b8d98)}
+.r1{--edge:linear-gradient(90deg,#4cb963,#c4ffd0,#4cb963,#237538,#4cb963)}
+.r2{--edge:linear-gradient(90deg,#3d8fe0,#c8e6ff,#3d8fe0,#1b4c8c,#3d8fe0)}
+.r3{--edge:linear-gradient(90deg,#9a5cd6,#f0d4ff,#9a5cd6,#4a1a80,#9a5cd6)}
+.r4{--edge:linear-gradient(90deg,#e5a823,#fff6c2,#e5a823,#8a5a00,#e5a823)}
+.r5{--edge:linear-gradient(90deg,#d93a45,#ffc0b8,#d93a45,#6a0410,#d93a45)}
+.r6{--edge:linear-gradient(90deg,#9ff5ee,#b9a8ff,#ffb3e2,#fff1b0,#9ff5ee)}
+.card:not(.mut) .front{background:linear-gradient(#1b1a20,#1b1a20) padding-box,var(--edge) 0 0/300% 100% border-box;animation:edge 6s linear infinite}
+@keyframes edge{to{background-position:0 0,150% 0}}
+.card.card:not(.t-manga) .ft i{background:var(--edge) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;animation:grad 3s linear infinite}
+.card.card:is(.r4,.r5,.r6):not(.t-manga,.m-glitch) .nm{background:linear-gradient(90deg,#fff,color-mix(in srgb,var(--c) 55%,#fff),#fff) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;animation:grad 4s linear infinite}
