@@ -185,3 +185,20 @@ img.ava{object-fit:cover;border-radius:50%}
 summary{cursor:pointer;font-weight:800;font-size:17px}details[open] summary{margin-bottom:14px}
 .form{display:grid;grid-template-columns:1fr 2fr auto;gap:12px;align-items:end;margin-bottom:14px}.form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#8d8b94}.form button.go{min-width:0;padding:10px 24px}
 @media(max-width:640px){.form{grid-template-columns:1fr}}
+/* clean card finish */
+.sleeve{display:none}
+.card{border-radius:12px;background:#1b1a20}
+.card .front{inset:0}.card:not(.t-pixel) .front{border-radius:12px}
+.card .front:after{inset:3px;border-color:#ffffff1f;border-radius:7px}
+.card:is(.r0,.r1,.r2,.r3,.r4,.r5,.r6){box-shadow:0 10px 22px #0009;animation:none}
+.card.mut .front{box-shadow:none}
+.card.mut .fx{box-shadow:none}
+.r6{--edge:conic-gradient(from var(--spin),#9ff5ee,#b9a8ff,#ffb3e2,#fff1b0,#9ff5ee)}
+.r6:not(.mut) .front{animation-duration:8s}
+.card .aura:before{width:22%;background:linear-gradient(90deg,#0000,#ffffff26,#0000);animation-duration:6s}
+.r3 .aura:before{display:none}
+.r5 .aura:after{display:none}
+.r6 .aura:after{bottom:auto;height:56.25cqw;background-image:linear-gradient(115deg,#0000 30%,#9ff5ee40,#b9a8ff40,#ffb3e240,#0000 70%);mix-blend-mode:screen;animation-duration:6s}
+.card .ft{border-top:1px solid color-mix(in srgb,var(--c) 40%,transparent);padding-top:3.5cqw}
+.card:is(.r4,.r5,.r6):not(.t-manga,.t-full,.t-glass) .plate{background:repeating-linear-gradient(135deg,#ffffff08 0 1px,#0000 1px 6px),linear-gradient(color-mix(in srgb,var(--c) 16%,#17161c),#131217 70%)}
+.card:is(.r4,.r5,.r6):not(.t-manga,.m-glitch) .nm{background:linear-gradient(100deg,#fff 30%,color-mix(in srgb,var(--c) 55%,#fff) 50%,#fff 70%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
