@@ -125,6 +125,17 @@ const order=(a,b)=>b.r-a.r||!!a.plat-!!b.plat||(a.rank||0)-(b.rank||0)||(b.tier|
 const owned=inv=>inv.map(i=>({...i,c:card(i.id,i.key)})).filter(i=>i.c&&i.n>0).sort((a,b)=>order(a.c,b.c));
 
 let opening=false;
+let event={mult:1,ends:0};
+const boost=()=>Date.now()<event.ends?event.mult:1;
+function showLuck(){
+  let el=$('#luck');if(!el){el=h('div',{id:'luck'});$('#main').before(el)}
+  const t=Math.ceil((event.ends-Date.now())/1000),two=n=>String(n).padStart(2,'0');
+  el.hidden=!(t>0);
+  if(t>0)el.textContent='Luck x'+event.mult+' for '+(t>=3600?(t/3600|0)+':'+two((t/60|0)%60):(t/60|0))+':'+two(t%60);
+}
+async function getLuck(){
+  try{const r=await rpc('luck');event={mult:+r.mult||1,ends:Date.now()+(+r.left||0)*1000};showLuck()}catch{}
+}
 async function open(){
   const pk=PACKS[sel][0];
   if(opening||wait())return;opening=true;
@@ -135,12 +146,13 @@ async function open(){
     me.opened++;items=[];
     const owns=new Set(me.inventory.map(v=>v.id)),all=[...CARDS.values()].filter(c=>(c.pack||'extreme')===pk);
     for(let i=0;i<5;i++){
-      let x=Math.random()*1e4,r=0;while((x-=RULES.odds[r])>=0)r++;
+      const luck=(i===4?1.2:1)*boost(),rest=RULES.odds.slice(1).reduce((t,v)=>t+v,0),up=Math.min(luck,1e4/rest),odds=RULES.odds.map((o,k)=>k?o*up:1e4-rest*up);
+      let x=Math.random()*1e4,r=0;while((x-=odds[r])>=0)r++;
       const left=all.filter(c=>!items.some(v=>v.id===c.id));
       while(r>0&&!left.some(c=>c.r===r))r--;
       let pool=left.filter(c=>c.r===r);if(!pool.length)pool=left;
       const fresh=pool.filter(c=>!owns.has(c.id));if(fresh.length)pool=fresh;
-      const id=pool[Math.random()*pool.length|0].id,key=roll(RULES.mutations)+'|'+roll(RULES.editions);
+      const id=pool[Math.random()*pool.length|0].id,key=roll(RULES.mutations,1e4/luck)+'|'+roll(RULES.editions,1e4/luck);
       const have=me.inventory.find(v=>v.id===id&&v.key===key);
       if(have)have.n++;else me.inventory.push({id,key,n:1});
       items.push({id,key});
@@ -345,6 +357,11 @@ const PAGES={
         btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:await run('find',''),reason:''});toast('Unbanned')}),'.sm')),
         h('.row',0,grad,btn('Give gradient',safe(async()=>{await run('gradient',grad.value);toast('Given')}),'.sm'),pts,btn('Give points',safe(async()=>{await run('points',pts.value);toast('Given')}),'.sm')));
     }
+    if(admin){
+      const mult=h('input',{type:'number',min:1.1,max:100,step:0.1,value:2}),mins=h('input',{type:'number',min:1,max:1440,value:10});
+      const set=(m,n)=>safe(async()=>{await rpc('luck',{mult:m(),minutes:n()});await getLuck();toast('Luck updated')});
+      admin=h('div',0,admin,fold('luck','Luck events',h('.row',0,'Luck multiplier',mult,'Minutes',mins,btn('Start event',set(()=>+mult.value,()=>+mins.value),'.sm.go'),btn('Stop event',set(()=>1,()=>0),'.sm'))));
+    }
     const name=h('input',{value:p.name,maxlength:18}),bio=h('input.grow',{value:p.bio||'',maxlength:80,placeholder:'Bio'});
     const edit=panel('Edit profile',h('.form',0,h('label',0,'Name',name),h('label',0,'Bio',bio),btn('Save',safe(async()=>{
       if(name.value.trim().length<3)return toast('Name needs 3 characters.');
@@ -401,6 +418,7 @@ async function start(){
   if(!user)me=localState();
   addEventListener('hashchange',()=>{$('#dlg').close();render()});
   setInterval(tick,1000);
+  setInterval(showLuck,1000);setInterval(getLuck,20000);getLuck();
   render();
   };
   let offline=false;try{offline=!!localStorage.getItem('gd-offline')}catch{}
