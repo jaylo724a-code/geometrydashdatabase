@@ -214,3 +214,5 @@ summary{cursor:pointer;font-weight:800;font-size:17px}details[open] summary{marg
 @keyframes edge{to{background-position:0 0,150% 0}}
 .card.card:not(.t-manga) .ft i{background:var(--edge) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;animation:grad 3s linear infinite}
 .card.card:is(.r4,.r5,.r6):not(.t-manga,.m-glitch) .nm{background:linear-gradient(90deg,#fff,color-mix(in srgb,var(--c) 55%,#fff),#fff) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;animation:grad 4s linear infinite}
+/* start screen */
+.welcome{max-width:420px;margin:8vh auto;text-align:center;display:flex;flex-direction:column;gap:10px}.welcome button{width:100%;padding:13px}.welcome p{margin-bottom:8px}

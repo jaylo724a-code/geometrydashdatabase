@@ -230,6 +230,7 @@ const fold=(k,title,...kids)=>h('details.panel',{open:!!folds[k],ontoggle:e=>fol
 const needLogin=t=>panel(t,h('p.dim',0,'Sign in with Discord to use this.'),h('h3'),btn('Sign in',signIn,'.go'));
 function signIn(){
   if(!db)return toast('Sign in works once the site is hosted.');
+  try{localStorage.removeItem('gd-offline')}catch{}
   db.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});
 }
 const ava=p=>/^https:\/\/cdn\.discordapp\.com\//.test(p.avatar)?h('img.ava',{src:p.avatar,alt:''}):h('.ava',{style:'background:#9d9ca5'},(p.name||'?')[0].toUpperCase());
@@ -242,11 +243,13 @@ const questText=q=>q.pack?'Open '+q.goal+' '+q.pack+' demon pack'+(q.goal>1?'s':
 
 const PAGES={
   quests:async()=>{
+    if(!user)return needLogin('Quests');
     await refresh();
     return h('div',0,panel('Quests',h('p.dim',0,'You have '+me.points+' points. A finished quest is replaced right away. Spend points on name gradients on your profile.'),
       h('.list',0,me.quests.map(q=>h('div',0,h('.grow',0,h('b',0,questText(q)),h('.dim',0,q.done+' / '+q.goal)),h('b',0,'+'+q.diff))))));
   },
   clans:async()=>{
+    if(!user)return needLogin('Clans');
     const l=await rpc('clan',{operation:'list'});await refresh();
     const go=(operation,value)=>safe(async()=>{await rpc('clan',{operation,value});await refresh();render()}),mine=l.some(c=>c.mine),name=h('input.grow',{maxlength:12,placeholder:'Clan name'});
     return panel('Clans',h('p.dim',0,'Each week the top 3 clans rank up and every member gets a random Transcendent card. You have '+me.points+' points.'),
@@ -350,7 +353,7 @@ const PAGES={
       toast('Saved');header();render();
     }),'.go')),user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
     const equip=g=>safe(async()=>{await rpc('clan',{operation:'equip',value:g});await refresh();render()});
-    const gallery=fold('grads','Name gradients ('+me.grads.length+' of '+Object.keys(GRADS).length+' unlocked)',h('p.dim',0,'You have '+me.points+' points.'),p.grad&&btn('Remove gradient',equip(''),'.sm'),
+    const gallery=user&&fold('grads','Name gradients ('+me.grads.length+' of '+Object.keys(GRADS).length+' unlocked)',h('p.dim',0,'You have '+me.points+' points.'),p.grad&&btn('Remove gradient',equip(''),'.sm'),
       h('.gallery',0,Object.entries(GRADS).map(([g,v],i)=>{
         const have=me.grads.includes(g),special=g==='beta'||g==='developer';
         return h('div.tile',0,h('small',0,v.n),h('b',0,gname(g,p.name)),
@@ -394,12 +397,16 @@ async function start(){
       check();setInterval(check,30000);
     }
   }catch(e){fail(e);user=null}
-  if(!user){
-    $('#main').replaceChildren(panel('Create your account',h('p.dim',0,'Log in with Discord to play.'),h('h3'),btn('Log in with Discord',signIn,'.go')));
-    return;
-  }
+  const enter=()=>{
+  if(!user)me=localState();
   addEventListener('hashchange',()=>{$('#dlg').close();render()});
   setInterval(tick,1000);
   render();
+  };
+  let offline=false;try{offline=!!localStorage.getItem('gd-offline')}catch{}
+  if(user||offline)return enter();
+  $('#main').replaceChildren(h('.panel.welcome',0,h('h2',0,'Welcome to GDdatabase'),h('p.dim',0,'Choose how you want to play.'),
+    btn('Log in with Discord',signIn,'.go'),h('p.dim',0,'Online: trades, clans, quests, messages and the leaderboard.'),
+    btn('Play offline',()=>{try{localStorage.setItem('gd-offline','1')}catch{}enter()}),h('p.dim',0,'Your cards are saved in this browser only.')));
 }
 start();
