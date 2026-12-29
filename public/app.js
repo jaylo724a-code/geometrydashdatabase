@@ -19,7 +19,7 @@ const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
 const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
 const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
-const ERR={NEED_POINTS:'You need 10 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
+const ERR={NEED_5:'You need 5 points.',NEED_POINTS:'You need 10 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
 const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
 
@@ -230,17 +230,18 @@ function signIn(){
   db.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});
 }
 const ava=p=>/^https:\/\/cdn\.discordapp\.com\//.test(p.avatar)?h('img.ava',{src:p.avatar,alt:''}):h('.ava',{style:'background:#9d9ca5'},(p.name||'?')[0].toUpperCase());
-const GRADS=['fire','ocean','toxic','sunset','galaxy','gold','candy','rainbow'];
-const nameEl=p=>h('span',0,p.clan&&h('span.clan',0,'['+p.clan+'] '),h('span'+(GRADS.includes(p.grad)?'.grad.g-'+p.grad:''),0,p.name),p.num===1&&[h('span.tag',0,'OWNER'),h('span.tag',0,'ADMIN')]);
+const GRADS=Object.fromEntries('Fire:f33,fc0|Ocean:08f,6fd|Toxic:3f1,df0|Sunset:f29,f90|Galaxy:72f,0df|Gold:c91,fe9|Candy:f6c,7ef|Ice:9df,fff|Lava:c00,f70,fd0|Forest:175,8d5|Aurora:0fa,7af,c6f|Cotton Candy:fbe,bdf|Bubblegum:f5a,fac|Cherry:a02,f56|Rose:f47,fcd|Blood:600,f22|Crimson:d13,704|Ruby:f04,a0c|Peach:f96,fdb|Mango:fa0,f60|Lemon:fe0,ffa|Honey:e90,fd5|Amber:f80,fc3|Copper:a53,fa7|Bronze:853,da6|Silver:889,fff|Platinum:abc,eef|Diamond:aef,fff,cbf|Emerald:0a6,7fb|Jade:096,bfd|Mint:4ea,dfe|Lime:8f0,efa|Matrix:060,0f4|Swamp:563,ab4|Sky:4af,cef|Azure:06f,3cf|Sapphire:13a,48f|Deep Sea:036,0ac|Lagoon:0cc,7fa|Teal:077,3ee|Arctic:6cf,eff|Frost:bef,79c|Midnight:336,87d|Indigo:429,86f|Violet:81f,d8f|Lavender:a8f,ecf|Grape:609,c4f|Amethyst:95c,ebf|Magenta:f0c,f8e|Neon:0ff,f0f|Cyber:fe0,0ff,f0c|Vaporwave:f7c,7df,b9f|Synthwave:f07,70f,0cf|Retro:f55,fb4,4cb|Arcade:f36,36f|Plasma:80f,f08,f80|Nebula:52a,d4a,fa8|Cosmos:448,a5f,fff|Supernova:fff,fd3,f36|Comet:5df,fff,97f|Solar:f50,fd0,fff|Lunar:778,dde|Eclipse:636,f80|Storm:567,bcf|Thunder:54a,ff3|Smoke:555,bbb|Shadow:666,a7c|Ghost:ccd,fff,99a|Obsidian:778,324|Volcano:833,f41|Phoenix:f21,f90,fe6|Dragon:b00,fa0,070|Poison:a0f,3f6|Radioactive:af0,ff0,3a0|Unicorn:fae,aef,dfa,fea|Pastel:fbb,feb,bfc,bdf|Mermaid:3cb,a7e|Peacock:07a,0c8,75c|Watermelon:f46,7c4|Strawberry:e24,f9a|Blueberry:35d,a9f|Kiwi:6b2,cf6|Tropical:f7a,fc4,3dc|Autumn:a30,e80,db3|Spring:f9c,9e7|Summer:fd3,3cf|Winter:8bf,fff,8ee|Coffee:853,ca8|Chocolate:953,d96|Vanilla:fec,fff|Mocha:a76,edc|Christmas:e22,2b4|Halloween:f70,93d|Valentine:f26,fbd|Easter:cbf,bfe,ffb|Fire and Ice:f30,fff,0bf|Easy Demon:09f,8df|Medium Demon:c2f,e9f|Hard Demon:f29,f8c|Insane Demon:f60,fb5|Extreme Demon:f13,f77|Monochrome:fff,666|Rainbow:f33,f93,ff3,3f3,3ff,56f,f3f|Beta:0fc,08f,a5f|Developer:0f8,fff,0f8,0a5'.split('|').map(x=>{const [n,c]=x.split(':'),l=c.split(',').map(y=>'#'+y);return [n.toLowerCase(),{n,css:'linear-gradient(90deg,'+[...l,l[0]]+')'}]}));
+const gname=(g,text)=>GRADS[g]?h('span.grad',{style:'background-image:'+GRADS[g].css},text):h('span',0,text);
+const nameEl=p=>h('span',0,p.clan&&h('span.clan',0,'['+p.clan+'] '),gname(p.grad,p.name),p.num===1&&h('span.tag',0,'OWNER'),p.rank&&h('span.tag.'+p.rank,0,p.rank.toUpperCase()));
+// each level needs 25 more XP than the one before
+const level=(xp=0)=>{let n=1,need=100;while(xp>=need){xp-=need;n++;need+=25}return {n,xp,need}};
 const questText=q=>q.pack?'Open '+q.goal+' '+q.pack+' demon pack'+(q.goal>1?'s':''):'Pull '+q.goal+' cards that are '+RULES.names[q.minr]+' or better';
 
 const PAGES={
   quests:async()=>{
     await refresh();
-    return h('div',0,panel('Quests',h('p.dim',0,'You have '+me.points+' points. A finished quest is replaced right away. Every 5 points earned unlocks a name gradient.'),
-      h('.list',0,me.quests.map(q=>h('div',0,h('.grow',0,h('b',0,questText(q)),h('.dim',0,q.done+' / '+q.goal)),h('b',0,'+'+q.diff))))),
-      panel('Name gradients',h('.row',0,me.grads.map(g=>btn(h('span.grad.g-'+g,0,g),safe(async()=>{await rpc('clan',{operation:'equip',value:g});await refresh();render()}),'.sm'+(me.profile.grad===g?'.go':''))),
-        me.profile.grad&&btn('None',safe(async()=>{await rpc('clan',{operation:'equip',value:''});await refresh();render()}),'.sm')),!me.grads.length&&h('p.dim',0,'None unlocked yet.')));
+    return h('div',0,panel('Quests',h('p.dim',0,'You have '+me.points+' points. A finished quest is replaced right away. Every 5 points earned unlocks a random gradient, or buy one on your profile.'),
+      h('.list',0,me.quests.map(q=>h('div',0,h('.grow',0,h('b',0,questText(q)),h('.dim',0,q.done+' / '+q.goal)),h('b',0,'+'+q.diff))))));
   },
   clans:async()=>{
     const l=await rpc('clan',{operation:'list'});await refresh();
@@ -303,7 +304,7 @@ const PAGES={
     const load=safe(async q=>{
       const l=await rpc('people',{search_text:q,sort_key:'value',page_index:0});
       list.replaceChildren(...l.map((p,i)=>h('div',{style:'cursor:pointer',onclick:()=>location.hash='player/'+p.id},
-        h('b',{style:'width:30px'},q?'':i+1),ava(p),h('b.grow',0,nameEl(p)),h('span.dim',0,p.levels+' levels'),h('b',0,num(p.value)))));
+        h('b',{style:'width:30px'},q?'':i+1),ava(p),h('b.grow',0,nameEl(p)),h('span.dim',0,'Level '+level(p.xp).n),h('span.dim',0,'Total card value'),h('b',0,num(p.value)))));
     });
     await load('');
     return panel('Leaderboard',h('input',{placeholder:'Find a player',oninput:e=>{clearTimeout(t);t=setTimeout(load,300,e.target.value)}}),list);
@@ -318,14 +319,18 @@ const PAGES={
         me.owner&&btn('Give',()=>give({id:d.id,name:p.name}),'.go'),
         role&&btn('Ban',safe(async()=>{const reason=prompt('Reason for ban');if(reason!=null){await rpc('manage',{operation:'ban',player:String(d.id),reason});toast('Banned')}})),
         role&&btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:String(d.id),reason:''});toast('Unbanned')}))]),
-      h('h3',0,`${inv.length} cards, ${d.opened||0} packs opened`));
+      h('h3',0,`${inv.length} cards, ${d.opened||0} packs opened`),
+      h('p',0,'Total card value: ',h('b',0,num(p.value||0))),
+      h('p',0,h('b',0,'Level '+level(p.xp).n),h('span.dim',0,'  '+level(p.xp).xp+' / '+level(p.xp).need+' XP')),
+      h('progress.xp',{value:level(p.xp).xp,max:level(p.xp).need}));
     const show=panel('Showcase',h('.grid',0,pins.map(i=>cardEl(i.c,1,()=>modal(cardEl(i.c,1))))),!pins.length&&h('p.dim',0,mine?'Pin cards from your collection.':'Nothing pinned.'));
     if(!mine)return h('div',0,top,show);
     let admin=false;
     if(p.num===1){
-      const id=h('input',{type:'number',min:1,value:1,placeholder:'Player ID'}),grad=h('select',0,GRADS.map(g=>h('option',{value:g},g))),pts=h('input',{type:'number',value:10});
+      const id=h('input',{type:'number',min:1,value:1,placeholder:'Player ID'}),grad=h('select',0,Object.keys(GRADS).filter(g=>g!=='beta'&&g!=='developer').map(g=>h('option',{value:g},GRADS[g].n))),pts=h('input',{type:'number',value:10});
       const run=(cmd,value)=>rpc('admin',{cmd,target:+id.value,value});
-      admin=panel('Admin commands',h('.row',0,'Player ID',id,btn('Give coins or card',safe(async()=>give({id:await run('find',''),name:'player '+id.value})),'.sm'),
+      const rank=h('select',0,[['','No rank'],['beta','Beta'],['developer','Developer']].map(([v,n])=>h('option',{value:v},n)));
+      admin=panel('Admin commands',h('.row',0,'Set rank for that ID',rank,btn('Set rank',safe(async()=>{await run('rank',rank.value);toast('Rank set');await refresh();render()}),'.sm.go')),h('.row',0,'Player ID',id,btn('Give coins or card',safe(async()=>give({id:await run('find',''),name:'player '+id.value})),'.sm'),
         btn('Ban',safe(async()=>{await rpc('manage',{operation:'ban',player:await run('find',''),reason:'admin'});toast('Banned')}),'.sm'),
         btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:await run('find',''),reason:''});toast('Unbanned')}),'.sm')),
         h('.row',0,grad,btn('Give gradient',safe(async()=>{await run('gradient',grad.value);toast('Given')}),'.sm'),pts,btn('Give points',safe(async()=>{await run('points',pts.value);toast('Given')}),'.sm')));
@@ -338,7 +343,15 @@ const PAGES={
       toast('Saved');header();render();
     }),'.go')),user&&h('p.dim',{style:'margin-top:10px'},'Player ID '+p.num),h('h3'),
       user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
-    return h('div',0,top,admin,show,edit);
+    const equip=g=>safe(async()=>{await rpc('clan',{operation:'equip',value:g});await refresh();render()});
+    const gallery=panel('Name gradients',h('p.dim',0,me.grads.length+' of '+Object.keys(GRADS).length+' unlocked. You have '+me.points+' points.'),p.grad&&btn('Remove gradient',equip(''),'.sm'),
+      h('.gallery',0,Object.entries(GRADS).map(([g,v])=>{
+        const have=me.grads.includes(g),special=g==='beta'||g==='developer';
+        return h('div.tile',0,h('small',0,v.n),h('b',0,gname(g,p.name)),
+          have?btn(p.grad===g?'Equipped':'Equip',equip(g),'.sm'+(p.grad===g?'.go':'')):special?h('span.dim',0,v.n+' rank only'):
+          btn('Unlock: 5 points',safe(async()=>{await rpc('grad',{name:g});await refresh();render()}),'.sm'));
+      })));
+    return h('div',0,top,admin,edit,gallery,show);
   },
   messages:async()=>{
     if(!user)return needLogin('Messages');

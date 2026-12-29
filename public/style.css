@@ -132,8 +132,9 @@ button.go{background:#ff1f45}
 .clan{color:#9d9ca5}
 img.ava{object-fit:cover;border-radius:50%}
 .pill .ava{width:20px;height:20px;margin-right:6px;vertical-align:middle}
-.grad{background:linear-gradient(90deg,var(--a),var(--b),var(--a)) 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:grad 2s linear infinite}
+.grad{background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:grad 2s linear infinite}
 @keyframes grad{to{background-position:200% 0}}
-.g-fire{--a:#ff3b30;--b:#ffcc00}.g-ocean{--a:#0a84ff;--b:#64ffda}.g-toxic{--a:#39ff14;--b:#d4ff00}.g-sunset{--a:#ff2d9a;--b:#ff9500}
-.g-galaxy{--a:#7b2ff7;--b:#00d4ff}.g-gold{--a:#c9961a;--b:#fff1a8}.g-candy{--a:#ff6ec7;--b:#7ee8fa}
-.g-rainbow{background-image:linear-gradient(90deg,red,orange,yellow,lime,cyan,blue,magenta,red)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:1px solid #333;border-radius:8px;text-align:center}
+.tag.beta{background:#07c}.tag.developer{background:#085}
+.xp{width:100%;height:8px;accent-color:#ff1f45}
