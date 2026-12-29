@@ -19,7 +19,7 @@ const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
 const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
 const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
-const ERR={NEED_POINTS_GRAD:'Not enough points yet.',NEED_POINTS:'You need 10 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
+const ERR={NEED_POINTS_GRAD:'Not enough points yet.',NEED_POINTS:'You need 50 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
 const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
 
@@ -63,7 +63,7 @@ function card(id,key='|'){
   const c=CARDS.get(id);if(!c)return null;
   const [m,t]=(key||'|').split('|');
   const mu=[...RULES.mutations,...(RULES.retiredMutations||[])].find(x=>x[0]===m),ed=RULES.editions.find(x=>x[0]===t);
-  return {...c,key,m,t,value:c.value*(mu?.[3]||1)*(ed?.[3]||1),tag:[ed?.[1],mu?.[1]].filter(Boolean).join(' ')};
+  return {...c,key,m,t,value:c.value*(mu?.[3]||1)*(ed?.[3]||1),tag:[ed?.[1],mu?.[1]].filter(Boolean).join(', ')};
 }
 let credits={};try{credits=JSON.parse(localStorage.getItem('gd-credits'))||{}}catch{}
 const who=u=>u?.global_name||u?.username||'';
@@ -104,7 +104,7 @@ function cardEl(c,qty,onclick){
   };
   credit(credits[c.id]);
   const el=h(`div.card.r${c.r}${c.m?'.mut.m-'+c.m:''}${c.t?'.t-'+c.t:''}`,{onclick},
-    h('.front',0,h('.pic',0,art),h('.fx'),sig,
+    h('.front',0,h('.pic',0,art),h('.fx'),c.r>=3&&h('.aura'),sig,
     h('.plate',0,
       h('span.head',0,h('span.nm',0,c.name),h('img.demon',{alt:'',src:!c.pack||c.pack==='extreme'?'f/demon.png':'f/demon-'+c.pack+'.png'})),
       creator,verifier,c.tag&&h('em',0,c.tag),
@@ -155,10 +155,11 @@ function reveal(cards){
   cards.sort((a,b)=>order(b,a));
   const box=$('#reveal');let top=0;
   const close=()=>{box.hidden=true;render()};
-  const summary=()=>{box.replaceChildren(h('.grid',0,cards.slice().sort(order).map(c=>cardEl(c,1,()=>view(c)))),btn('Done',close,'.go'))};
+  const summary=()=>{delete box.dataset.r;box.replaceChildren(h('.grid',0,cards.slice().sort(order).map(c=>cardEl(c,1,()=>view(c)))),btn('Done',close,'.go'))};
+  const glow=()=>box.dataset.r=cards[top].r;glow();
   const count=h('.dim'),next=()=>{
     if(top>=cards.length-1)return summary();
-    els[top++].classList.add('gone');sfx(cards[top].r>2?'rare':'deal');count.textContent=top+1+' / '+cards.length;
+    els[top++].classList.add('gone');glow();sfx(cards[top].r>2?'rare':'deal');count.textContent=top+1+' / '+cards.length;
   };
   const els=cards.map(c=>cardEl(c,1,next));
   count.textContent='1 / '+cards.length;
@@ -224,6 +225,8 @@ function give(p){
 }
 
 const panel=(title,...kids)=>h('.panel',0,title&&h('h2',0,title),...kids);
+const folds={};
+const fold=(k,title,...kids)=>h('details.panel',{open:!!folds[k],ontoggle:e=>folds[k]=e.target.open},h('summary',0,title),...kids);
 const needLogin=t=>panel(t,h('p.dim',0,'Sign in with Discord to use this.'),h('h3'),btn('Sign in',signIn,'.go'));
 function signIn(){
   if(!db)return toast('Sign in works once the site is hosted.');
@@ -247,7 +250,7 @@ const PAGES={
     const l=await rpc('clan',{operation:'list'});await refresh();
     const go=(operation,value)=>safe(async()=>{await rpc('clan',{operation,value});await refresh();render()}),mine=l.some(c=>c.mine),name=h('input.grow',{maxlength:12,placeholder:'Clan name'});
     return panel('Clans',h('p.dim',0,'Each week the top 3 clans rank up and every member gets a random Transcendent card. You have '+me.points+' points.'),
-      !mine&&h('.row',0,name,btn('Create (10 points)',()=>go('create',name.value)(),'.go')),
+      !mine&&h('.row',0,name,btn('Create (50 points)',()=>go('create',name.value)(),'.go')),
       h('.list',0,l.map((c,i)=>h('div',0,h('b',0,i+1),h('.grow',0,h('b',0,c.name),h('.dim',0,'Rank '+c.rank+', '+c.members+' members')),h('b',0,c.points+' pts this week'),
         c.mine?btn('Leave',go('leave'),'.sm'):!mine&&btn('Join',go('join',String(c.id)),'.sm')))));
   },
@@ -259,7 +262,7 @@ const PAGES={
     });
     const inside=h('.grid.inside'),title=h('h2');
     function place(){
-      packs.forEach((p,i)=>p.classList.toggle('on',i===sel));
+      packs.forEach((p,i)=>{const d=(i-sel+7)%5-2;p.classList.toggle('on',!d);p.style.setProperty('--i',d);p.style.setProperty('--a',Math.abs(d))});
       const [key,label]=PACKS[sel];
       const all=[...CARDS.values()].filter(c=>(c.pack||'extreme')===key);title.textContent=num(all.length)+' levels in the '+label+' pack';
       inside.replaceChildren(...all.sort(order).slice(0,8).map(c=>{const k=card(c.id);return cardEl(k,1,()=>modal(cardEl(k,1)))}));
@@ -314,15 +317,19 @@ const PAGES={
     const mine=!id||id===String(me.id);
     const d=mine?{id:me.id,profile:me.profile,inventory:me.inventory,opened:me.opened}:await social('profile',id);
     const p=d.profile,inv=owned(d.inventory),pins=(p.pins||[]).map(x=>inv.find(i=>i.id===x)).filter(Boolean);
-    const top=panel(null,h('.row',0,ava(p),h('.grow',0,h('h2',{style:'margin:0'},nameEl(p)),h('.dim',0,p.bio||'')),
-      !mine&&[btn('Trade',safe(()=>offer(d.id))),btn('Message',()=>chat(d.id,p.name)),
+    let pid=p.num;
+    if(pid==null)pid=await rpc('people',{search_text:p.name,sort_key:'value',page_index:0}).then(l=>l.find(x=>String(x.id)===String(d.id))?.num).catch(()=>null);
+    const L=level(p.xp),stat=(label,v)=>h('div',0,h('b',0,v),h('span',0,label));
+    const top=h('.panel.hero',{style:GRADS[p.grad]?'--banner:'+GRADS[p.grad].css:null},h('.banner'),
+      h('.who',0,ava(p),h('.grow',0,h('h2',0,nameEl(p)),
+        pid!=null&&h('button.idchip',{type:'button',title:'Copy account ID',onclick:()=>navigator.clipboard.writeText(String(pid)).then(()=>toast('ID copied'))},'ID '+pid),
+        p.bio&&h('p.bio',0,p.bio)),
+      !mine&&h('.row.acts',0,btn('Trade',safe(()=>offer(d.id))),btn('Message',()=>chat(d.id,p.name)),
         me.owner&&btn('Give',()=>give({id:d.id,name:p.name}),'.go'),
         role&&btn('Ban',safe(async()=>{const reason=prompt('Reason for ban');if(reason!=null){await rpc('manage',{operation:'ban',player:String(d.id),reason});toast('Banned')}})),
-        role&&btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:String(d.id),reason:''});toast('Unbanned')}))]),
-      h('h3',0,`${inv.length} cards, ${d.opened||0} packs opened`),
-      h('p',0,'Total card value: ',h('b',0,num(p.value||0))),
-      h('p',0,h('b',0,'Level '+level(p.xp).n),h('span.dim',0,'  '+level(p.xp).xp+' / '+level(p.xp).need+' XP')),
-      h('progress.xp',{value:level(p.xp).xp,max:level(p.xp).need}));
+        role&&btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:String(d.id),reason:''});toast('Unbanned')})))),
+      h('.stats',0,stat('Level',L.n),stat('Cards',num(inv.length)),stat('Packs opened',num(d.opened||0)),stat('Card value',num(p.value||0))),
+      h('.lvl',0,h('progress.xp',{value:L.xp,max:L.need}),h('span.dim',0,L.xp+' / '+L.need+' XP to level '+(L.n+1))));
     const show=panel('Showcase',h('.grid',0,pins.map(i=>cardEl(i.c,1,()=>modal(cardEl(i.c,1))))),!pins.length&&h('p.dim',0,mine?'Pin cards from your collection.':'Nothing pinned.'));
     if(!mine)return h('div',0,top,show);
     let admin=false;
@@ -330,28 +337,27 @@ const PAGES={
       const id=h('input',{type:'number',min:1,value:1,placeholder:'Player ID'}),grad=h('select',0,Object.keys(GRADS).filter(g=>g!=='beta'&&g!=='developer').map(g=>h('option',{value:g},GRADS[g].n))),pts=h('input',{type:'number',value:10});
       const run=(cmd,value)=>rpc('admin',{cmd,target:+id.value,value});
       const rank=h('select',0,[['','No rank'],['beta','Beta'],['developer','Developer']].map(([v,n])=>h('option',{value:v},n)));
-      admin=panel('Admin commands',h('.row',0,'Set rank for that ID',rank,btn('Set rank',safe(async()=>{await run('rank',rank.value);toast('Rank set');await refresh();render()}),'.sm.go')),h('.row',0,'Player ID',id,btn('Give coins or card',safe(async()=>give({id:await run('find',''),name:'player '+id.value})),'.sm'),
+      admin=fold('admin','Admin commands',h('.row',0,'Set rank for that ID',rank,btn('Set rank',safe(async()=>{await run('rank',rank.value);toast('Rank set');await refresh();render()}),'.sm.go')),h('.row',0,'Player ID',id,btn('Give coins or card',safe(async()=>give({id:await run('find',''),name:'player '+id.value})),'.sm'),
         btn('Ban',safe(async()=>{await rpc('manage',{operation:'ban',player:await run('find',''),reason:'admin'});toast('Banned')}),'.sm'),
         btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:await run('find',''),reason:''});toast('Unbanned')}),'.sm')),
         h('.row',0,grad,btn('Give gradient',safe(async()=>{await run('gradient',grad.value);toast('Given')}),'.sm'),pts,btn('Give points',safe(async()=>{await run('points',pts.value);toast('Given')}),'.sm')));
     }
     const name=h('input',{value:p.name,maxlength:18}),bio=h('input.grow',{value:p.bio||'',maxlength:80,placeholder:'Bio'});
-    const edit=panel('Edit profile',h('.row',0,name,bio,btn('Save',safe(async()=>{
+    const edit=panel('Edit profile',h('.form',0,h('label',0,'Name',name),h('label',0,'Bio',bio),btn('Save',safe(async()=>{
       if(name.value.trim().length<3)return toast('Name needs 3 characters.');
       const profile={...me.profile,name:name.value.trim(),bio:bio.value.trim()};
       if(user){if(!await act('profile',profile))return}else{me.profile=profile;save()}
       toast('Saved');header();render();
-    }),'.go')),user&&h('p.dim',{style:'margin-top:10px'},'Player ID '+p.num),h('h3'),
-      user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
+    }),'.go')),user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
     const equip=g=>safe(async()=>{await rpc('clan',{operation:'equip',value:g});await refresh();render()});
-    const gallery=panel('Name gradients',h('p.dim',0,me.grads.length+' of '+Object.keys(GRADS).length+' unlocked. You have '+me.points+' points.'),p.grad&&btn('Remove gradient',equip(''),'.sm'),
+    const gallery=fold('grads','Name gradients ('+me.grads.length+' of '+Object.keys(GRADS).length+' unlocked)',h('p.dim',0,'You have '+me.points+' points.'),p.grad&&btn('Remove gradient',equip(''),'.sm'),
       h('.gallery',0,Object.entries(GRADS).map(([g,v],i)=>{
         const have=me.grads.includes(g),special=g==='beta'||g==='developer';
         return h('div.tile',0,h('small',0,v.n),h('b',0,gname(g,p.name)),
           have?btn(p.grad===g?'Equipped':'Equip',equip(g),'.sm'+(p.grad===g?'.picked':'')):special?h('span.dim',0,v.n+' rank only'):
           btn('Unlock: '+(5+i)+' points',safe(async()=>{await rpc('grad',{name:g});await refresh();render()}),'.sm'));
       })));
-    return h('div',0,top,admin,edit,gallery,show);
+    return h('div',0,top,show,edit,gallery,admin);
   },
   messages:async()=>{
     if(!user)return needLogin('Messages');
