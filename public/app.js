@@ -63,7 +63,7 @@ function card(id,key='|'){
   const c=CARDS.get(id);if(!c)return null;
   const [m,t]=(key||'|').split('|');
   const mu=[...RULES.mutations,...(RULES.retiredMutations||[])].find(x=>x[0]===m),ed=RULES.editions.find(x=>x[0]===t);
-  return {...c,key,m,t,value:c.value*(mu?.[3]||1)*(ed?.[3]||1),tag:[ed?.[1],mu?.[1]].filter(Boolean).join(', ')};
+  return {...c,key,m,t,value:Math.round(c.value/5*(mu?1+(mu[3]-1)/10:1)*(ed?1+(ed[3]-1)/10:1)),tag:[ed?.[1],mu?.[1]].filter(Boolean).join(', ')};
 }
 let credits={};try{credits=JSON.parse(localStorage.getItem('gd-credits'))||{}}catch{}
 const who=u=>u?.global_name||u?.username||'';
