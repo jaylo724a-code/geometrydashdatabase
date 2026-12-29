@@ -1,5 +1,5 @@
 'use strict';
-const URL_='https://rhumugaraidcmflbexbn.supabase.co',KEY='sb_publishable_vfFGbTVpDRDLzK7QwsY2Xw_LSqwuCSg';
+const URL_='https://ejmznzctwovoiopgqitd.supabase.co',KEY='sb_publishable_zOoPFq_xXpb8UcHhCQ6OwQ_ZjAgmaxR';
 const db=location.protocol!=='file:'&&window.supabase?supabase.createClient(URL_,KEY,{auth:{flowType:'pkce',storageKey:'gd-discord-'+new URL(URL_).hostname}}):null;
 const PACKS=[['easy','Easy Demon','#0a9dff'],['medium','Medium Demon','#c22bff'],['hard','Hard Demon','#ff2d9a'],['insane','Insane Demon','#ff6a00'],['extreme','Extreme Demon','#ff1430']];
 let sel=2;
@@ -37,7 +37,7 @@ function loadCatalog(c){
 }
 async function refresh(){
   const s=await rpc('state');
-  if(!me||me.version!==s.version||me.catalog!==s.catalog)loadCatalog(await rpc('catalog'));
+  if(!me)loadCatalog(window.CAT);
   me=s;
 }
 let busy=false;
