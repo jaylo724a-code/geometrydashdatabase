@@ -1,0 +1,358 @@
+'use strict';
+const URL_='https://rhumugaraidcmflbexbn.supabase.co',KEY='sb_publishable_vfFGbTVpDRDLzK7QwsY2Xw_LSqwuCSg';
+const db=location.protocol!=='file:'&&window.supabase?supabase.createClient(URL_,KEY,{auth:{flowType:'pkce',storageKey:'gd-discord-'+new URL(URL_).hostname}}):null;
+const PACKS=[['easy','Easy Demon','#0a9dff'],['medium','Medium Demon','#c22bff'],['hard','Hard Demon','#ff2d9a'],['insane','Insane Demon','#ff6a00'],['extreme','Extreme Demon','#ff1430']];
+let sel=2;
+const PRICE=250,WAITS={easy:60,medium:180,hard:300,insane:480,extreme:600};
+const lastKey=k=>'pack-at-'+(user||'guest')+'-'+k;
+const wait=(k=PACKS[sel][0])=>{let t=0;try{t=+localStorage.getItem(lastKey(k))||0}catch{}return Math.max(0,Math.ceil((t+WAITS[k]*1000-Date.now())/1000),user?PRICE-coins():0)};
+const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+let RULES,CARDS,me,user=null,role=null,unread=false,chatTimer;
+const $=s=>document.querySelector(s);
+function h(tag,attrs,...kids){
+  const [t,...cls]=tag.split('.');const e=document.createElement(t||'div');
+  if(cls.length)e.className=cls.join(' ');
+  for(const k in attrs||{}){const v=attrs[k];if(k.startsWith('on'))e[k]=v;else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
+  e.append(...kids.flat(Infinity).filter(x=>x!=null&&x!==false));return e;
+}
+const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
+const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
+const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
+const ERR={INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
+const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
+const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
+
+async function rpc(name,args){const {data,error}=await db.rpc('gd_'+name,args);if(error)throw error;return data}
+const social=(operation,player=null,body=null)=>rpc('social',{operation,player,body});
+function loadCatalog(c){
+  RULES={...window.CAT.rules,...c.rules};CARDS=new Map(c.cards.map(x=>[x.id,x]));
+  for(const [key,label] of PACKS){
+    const pool=window.DEMONS[key]||[];
+    pool.forEach(([id,name,by,tier],n)=>{
+      const f=n/pool.length,r=f<.003?6:f<.012?5:f<.04?4:f<.11?3:f<.25?2:f<.5?1:0;
+      if(!CARDS.has(id))CARDS.set(id,{id,name,by,tier,pack:key,label,r,value:[20,60,180,600,2500,10000,50000][r]});
+    });
+  }
+}
+async function refresh(){
+  const s=await rpc('state');
+  if(!me||me.version!==s.version||me.catalog!==s.catalog)loadCatalog(await rpc('catalog'));
+  me=s;
+}
+let busy=false;
+async function act(op,payload){
+  if(busy)return;busy=true;
+  try{
+    const args={op,payload,request_id:crypto.randomUUID()};
+    let res;try{res=await rpc('action',args)}catch(e){if(e.code)throw e;res=await rpc('action',args)}
+    await refresh();if(res&&res.issue)fail({message:res.issue});return res||{};
+  }finally{busy=false;header()}
+}
+
+const save=()=>{try{localStorage.setItem('gacha-local',JSON.stringify(me))}catch{}};
+function localState(){
+  let s;try{s=JSON.parse(localStorage.getItem('gacha-local'))}catch{}
+  return s||{coins:2000,incomeAt:Date.now(),inventory:[],opened:0,profile:{name:'Guest',bio:'',pins:[]},rooms:[]};
+}
+const coins=()=>Number(me.coins)+Math.max(0,Math.floor((Date.now()-me.incomeAt)/1000));
+function spend(delta){me.coins=coins()+delta;me.incomeAt=Date.now()}
+const roll=(list,total=1e4)=>{let n=Math.random()*total;return list.find(x=>(n-=x[2])<0)?.[0]||''};
+
+function card(id,key='|'){
+  const c=CARDS.get(id);if(!c)return null;
+  const [m,t]=(key||'|').split('|');
+  const mu=[...RULES.mutations,...(RULES.retiredMutations||[])].find(x=>x[0]===m),ed=RULES.editions.find(x=>x[0]===t);
+  return {...c,key,m,t,value:c.value*(mu?.[3]||1)*(ed?.[3]||1),tag:[ed?.[1],mu?.[1]].filter(Boolean).join(' ')};
+}
+let credits={};try{credits=JSON.parse(localStorage.getItem('gd-credits'))||{}}catch{}
+const who=u=>u?.global_name||u?.username||'';
+const queue=[];let loading=0;
+function pump(){
+  while(loading<3&&queue.length){
+    const [c,done]=queue.shift();
+    if(credits[c.id]){done(credits[c.id]);continue}
+    loading++;
+    fetch('https://api.aredl.net/v2/api/'+(c.plat?'arepl':'aredl')+'/levels/'+encodeURIComponent(c.uuid||c.id),{signal:AbortSignal.timeout(6000)})
+      .then(r=>r.ok?r.json():Promise.reject())
+      .then(d=>{
+        const v=d.verifications?.[0];
+        const got=[who(d.publisher),who(v?.submitted_by)||who(v?.player)||who(d.verifier)];
+        credits[c.id]=got;try{localStorage.setItem('gd-credits',JSON.stringify(credits))}catch{}
+        done(got);
+      }).catch(()=>{}).finally(()=>{loading--;pump()});
+  }
+}
+const waiting=new WeakMap();
+const seen=new IntersectionObserver(list=>{for(const e of list)if(e.isIntersecting){seen.unobserve(e.target);queue.push(waiting.get(e.target));pump()}});
+function cardEl(c,qty,onclick){
+  const src='https://levelthumbs.prevter.me/thumbnail/'+c.id;
+  const art=h('img.art.full',{alt:'',loading:'lazy',draggable:'false',src});
+  art.onerror=()=>{
+    art.onerror=()=>art.remove();
+    if(c.yt){art.classList.add('yt');art.src='https://i.ytimg.com/vi/'+c.yt+'/hqdefault.jpg'}else art.onerror();
+  };
+  if(c.t==='pixel')art.onload=()=>{
+    const cv=h('canvas.'+art.className.trim().split(' ').join('.'),{width:64,height:Math.round(64*art.naturalHeight/art.naturalWidth)||36});
+    cv.getContext('2d').drawImage(art,0,0,cv.width,cv.height);art.replaceWith(cv);
+  };
+  const sig=c.t==='signed'&&h('span.sig',0,c.by||c.name),made=h('b',0),checked=h('b',0),creator=h('span.by',{hidden:true},'Created by ',made),verifier=h('span.by',{hidden:true},'Verified by ',checked);
+  const credit=([by,ver]=[])=>{
+    const name=c.by||by;made.textContent=name||'';creator.hidden=!name;
+    checked.textContent=ver||'';verifier.hidden=!ver;
+    if(sig&&name)sig.textContent=name;
+  };
+  credit(credits[c.id]);
+  const el=h(`div.card.r${c.r}${c.m?'.mut.m-'+c.m:''}${c.t?'.t-'+c.t:''}`,{onclick},
+    h('.front',0,h('.pic',0,art),h('.fx'),sig,
+    h('.plate',0,
+      h('span.head',0,h('span.nm',0,c.name),h('img.demon',{alt:'',src:!c.pack||c.pack==='extreme'?'f/demon.png':'f/demon-'+c.pack+'.png'})),
+      creator,verifier,c.tag&&h('em',0,c.tag),
+      h('span.mid',0,qty>1&&h('span.qty',0,'x'+qty)),
+      h('span.ft',0,h('i',0,RULES.names[c.r]),h('b',0,c.pack?c.label:'#'+c.rank+(c.plat?' plat':''))))),
+    h('.sleeve'));
+  if(!c.pack&&!credits[c.id]){waiting.set(el,[c,credit]);seen.observe(el)}
+  el.onpointerdown=el.onpointermove=e=>{
+    if(e.pointerType==='touch'&&!el.closest('.stack,dialog'))return;
+    const b=el.getBoundingClientRect(),clamp=v=>Math.min(1,Math.max(0,v)),x=clamp((e.clientX-b.left)/b.width),y=clamp((e.clientY-b.top)/b.height);
+    el.style.setProperty('--rx',(.5-y)*14+'deg');el.style.setProperty('--ry',(x-.5)*14+'deg');
+    el.style.setProperty('--px',x*100+'%');el.style.setProperty('--py',y*100+'%');el.style.setProperty('--foil',(x*.65+y*.35)*130-15+'%');
+  };
+  el.onpointerleave=el.onpointercancel=()=>{el.removeAttribute('style')};
+  return el;
+}
+const order=(a,b)=>b.r-a.r||!!a.plat-!!b.plat||(a.rank||0)-(b.rank||0)||(b.tier||0)-(a.tier||0)||a.name.localeCompare(b.name);
+const owned=inv=>inv.map(i=>({...i,c:card(i.id,i.key)})).filter(i=>i.c&&i.n>0).sort((a,b)=>order(a.c,b.c));
+
+let opening=false;
+async function open(){
+  const pk=PACKS[sel][0];
+  if(user&&pk!=='extreme')return toast('This pack isn\'t on the server yet.');
+  if(opening||wait())return;opening=true;
+  try{
+  let items;
+  if(user){const r=await act('open',{pack:'extreme',count:1});if(!r)return;items=r.items}
+  else{
+    me.opened++;items=[];
+    const owns=new Set(me.inventory.map(v=>v.id)),all=[...CARDS.values()].filter(c=>(c.pack||'extreme')===pk);
+    for(let i=0;i<5;i++){
+      let x=Math.random()*1e4,r=0;while((x-=RULES.odds[r])>=0)r++;
+      const left=all.filter(c=>!items.some(v=>v.id===c.id));
+      while(r>0&&!left.some(c=>c.r===r))r--;
+      let pool=left.filter(c=>c.r===r);if(!pool.length)pool=left;
+      const fresh=pool.filter(c=>!owns.has(c.id));if(fresh.length)pool=fresh;
+      const id=pool[Math.random()*pool.length|0].id,key=roll(RULES.mutations)+'|'+roll(RULES.editions);
+      const have=me.inventory.find(v=>v.id===id&&v.key===key);
+      if(have)have.n++;else me.inventory.push({id,key,n:1});
+      items.push({id,key});
+    }
+    save();
+  }
+  try{localStorage.setItem(lastKey(pk),Date.now())}catch{}
+  tick();reveal(items.map(i=>card(i.id,i.key)).filter(Boolean));
+  }finally{opening=false}
+}
+function reveal(cards){
+  cards.sort((a,b)=>order(b,a));
+  const box=$('#reveal');let top=0;
+  const close=()=>{box.hidden=true;render()};
+  const summary=()=>{box.replaceChildren(h('.grid',0,cards.slice().sort(order).map(c=>cardEl(c,1,()=>view(c)))),btn('Done',close,'.go'))};
+  const count=h('.dim'),next=()=>{
+    if(top>=cards.length-1)return summary();
+    els[top++].classList.add('gone');sfx(cards[top].r>2?'rare':'deal');count.textContent=top+1+' / '+cards.length;
+  };
+  const els=cards.map(c=>cardEl(c,1,next));
+  count.textContent='1 / '+cards.length;
+  box.replaceChildren(h('.stack',0,els.slice().reverse()),count,btn('Skip',summary,'.sm'));
+  box.hidden=false;sfx('tear');
+}
+
+function modal(...kids){
+  const d=$('#dlg');clearInterval(chatTimer);
+  d.replaceChildren(...kids.flat().filter(Boolean),h('.row',{style:'margin-top:14px;justify-content:flex-end'},btn('Close',()=>d.close(),'.sm')));
+  if(!d.open)d.showModal();
+}
+function view(c){
+  const have=me.inventory.find(i=>i.id===c.id&&i.key===c.key),pins=me.profile.pins||[],pinned=pins.includes(c.id);
+  modal(cardEl(c,1),h('p.dim',{style:'text-align:center'},`${have?have.n:0} owned. Worth ${num(c.value)}`),
+    have&&h('.row',{style:'justify-content:center;margin-top:10px'},
+      btn(pinned?'Unpin':'Pin to profile',safe(async()=>{
+        if(!pinned&&pins.length>=5)return toast('You can pin 5 cards.');
+        const profile={...me.profile,pins:pinned?pins.filter(x=>x!==c.id):[...pins,c.id]};
+        if(user){if(!await act('profile',profile))return}else{me.profile=profile;save()}
+        view(c);render();
+      }))));
+}
+function pick(title,inv,done){
+  const list=h('.grid'),q=h('input',{placeholder:'Search',oninput:()=>fill()});
+  const fill=()=>list.replaceChildren(...owned(inv).filter(i=>i.c.name.toLowerCase().includes(q.value.toLowerCase())).slice(0,60).map(i=>cardEl(i.c,i.n,()=>done(i))));
+  fill();modal(h('h2',0,title),q,h('h3'),list);
+}
+async function offer(id){
+  const p=await rpc('partner',{player:id}),give=[],get=[];
+  const draw=()=>{
+    const side=(label,list,inv)=>h('div',0,h('h3',0,label),h('.row',0,
+      list.map((x,i)=>btn(card(x.id,x.key).name+' ✕',()=>{list.splice(i,1);draw()},'.sm')),
+      list.length<3&&btn('+ Add',()=>pick(label,inv.map(v=>({...v,n:v.n-list.filter(x=>x.id===v.id&&x.key===v.key).length})),v=>{list.push({id:v.id,key:v.key,n:1});draw()}),'.sm')));
+    const stack=l=>Object.values(l.reduce((o,x)=>{const k=x.id+x.key;o[k]?o[k].n++:o[k]={...x};return o},{}));
+    modal(h('h2',0,'Trade with '+p.profile.name),side('You give',give,me.inventory),side('You get',get,p.inventory),h('h3'),
+      h('button.go',{disabled:!give.length||!get.length,onclick:safe(async()=>{
+        if(await act('send',{player:p.id,give:stack(give),get:stack(get)})){$('#dlg').close();toast('Offer sent');location.hash='trades';render()}
+      })},'Send offer'));
+  };
+  draw();
+}
+const chat=safe(async(id,name)=>{
+  const log=h('.chat'),input=h('input.grow',{maxlength:500,placeholder:'Message'});
+  let last='';
+  const show=list=>{const s=JSON.stringify(list);if(s===last)return;last=s;log.replaceChildren(...list.map(m=>h('p'+(m.mine?'.mine':''),0,m.body)));log.scrollTop=log.scrollHeight};
+  const send=safe(async()=>{const t=input.value.trim();if(!t)return;input.value='';show(await social('send',id,t))});
+  input.onkeydown=e=>{if(e.key==='Enter')send()};
+  modal(h('h2',0,name),log,h('.row',0,input,btn('Send',send,'.go')));
+  show(await social('thread',id));
+  chatTimer=setInterval(async()=>{if(!$('#dlg').open||!log.isConnected)return clearInterval(chatTimer);try{show(await social('thread',id))}catch{}},5000);
+});
+function give(p){
+  const amount=h('input',{type:'number',min:1,placeholder:'Coins'}),search=h('input',{placeholder:'Level name'}),
+    res=h('select'),mu=h('select'),ed=h('select');
+  const opts=(s,l)=>s.append(h('option',{value:''},'Normal'),...l.map(x=>h('option',{value:x[0]},x[1])));
+  opts(mu,RULES.mutations);opts(ed,RULES.editions);
+  search.oninput=()=>res.replaceChildren(...[...CARDS.values()].filter(c=>!c.pack&&c.name.toLowerCase().includes(search.value.toLowerCase())).slice(0,25).map(c=>h('option',{value:c.id},c.name)));
+  search.oninput();
+  modal(h('h2',0,'Give to '+p.name),
+    h('.row',0,amount,btn('Give coins',safe(async()=>{if(!(+amount.value>0))return;if(await act('gift',{player:p.id,coins:String(Math.floor(+amount.value))}))toast('Sent')}),'.go')),
+    h('h3',0,'Card'),h('.row',0,search,res,mu,ed,btn('Give card',safe(async()=>{if(!res.value)return;if(await act('giftcard',{player:p.id,id:res.value,key:mu.value+'|'+ed.value}))toast('Sent')}),'.go')));
+}
+
+const panel=(title,...kids)=>h('.panel',0,title&&h('h2',0,title),...kids);
+const needLogin=t=>panel(t,h('p.dim',0,'Sign in with Discord to use this.'),h('h3'),btn('Sign in',signIn,'.go'));
+function signIn(){
+  if(!db)return toast('Sign in works once the site is hosted.');
+  db.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});
+}
+const ava=p=>h('.ava',{style:'background:'+(/^#\w{6}$/.test(p.accent)?p.accent:'#9d9ca5')},(p.name||'?')[0].toUpperCase());
+
+const PAGES={
+  home:()=>{
+    const packs=PACKS.map(([key,label,color],i)=>{
+      const face=h('img.face',{alt:'',src:key==='extreme'?'f/demon.png':'f/demon-'+key+'.png'});
+      return h('div.pack',{style:'--p:'+color,onclick:()=>{if(i===sel)safe(open)();else{sel=i;place()}}},
+        h('div',0,h('i'),face,h('b',0,label),h('small',0,'5 CARDS'),h('u',{'data-pack':key})));
+    });
+    const inside=h('.grid.inside'),title=h('h2');
+    function place(){
+      packs.forEach((p,i)=>p.classList.toggle('on',i===sel));
+      const [key,label]=PACKS[sel];
+      const all=[...CARDS.values()].filter(c=>(c.pack||'extreme')===key);title.textContent=num(all.length)+' levels in the '+label+' pack';
+      inside.replaceChildren(...all.sort(order).slice(0,8).map(c=>{const k=card(c.id);return cardEl(k,1,()=>modal(cardEl(k,1)))}));
+      tick();
+    }
+    const move=n=>{sel=(sel+n+5)%5;sfx('click');place()};
+    const el=h('div',0,
+      h('.panel.home',0,h('.deck',0,packs,btn('‹',()=>move(-1),'.arrow.l'),btn('›',()=>move(1),'.arrow.r')),
+        h('button.go',{id:'open',type:'button',onclick:safe(open)})),
+      h('.panel',0,title,inside));
+    setTimeout(place);return el;
+  },
+  collection:()=>{
+    const grid=h('.grid'),q=h('input.grow',{placeholder:'Search levels',oninput:()=>fill()}),
+      rar=h('select',{onchange:()=>fill()},h('option',{value:''},'All rarities'),RULES.names.map((n,i)=>h('option',{value:i},n)));
+    let max=60;const more=btn('Show more',()=>{max+=60;fill()});
+    const fill=()=>{
+      const l=owned(me.inventory).filter(i=>(rar.value===''||i.c.r===+rar.value)&&i.c.name.toLowerCase().includes(q.value.toLowerCase()));
+      grid.replaceChildren(...l.slice(0,max).map(i=>cardEl(i.c,i.n,()=>view(i.c))));more.hidden=l.length<=max;
+    };
+    fill();
+    return panel('Collection',h('.row',0,q,rar),h('h3'),grid,!me.inventory.length&&h('p.dim',0,'No cards yet.'),h('h3'),more);
+  },
+  trades:async()=>{
+    if(!user)return needLogin('Trades');
+    await refresh();
+    const names=l=>l.map(x=>card(x.id,x.key)?.name||'?').join(', ')||'nothing';
+    const row=r=>{
+      const open=['sent','invited','negotiating','confirming'].includes(r.status)&&r.expires>Date.now();
+      return h('div',0,h('.grow',0,h('b',0,r.name),h('.dim',0,'Give: '+names(r.give)),h('.dim',0,'Get: '+names(r.get))),
+        h('span.dim',0,open?(r.sender?'waiting':'for you'):r.status),
+        open&&!r.sender&&r.status==='sent'&&btn('Accept',safe(async()=>{if(confirm('Accept this trade?')&&await act('accept',{room:r.id,rev:r.rev}))render()}),'.sm.go'),
+        open&&btn(r.sender?'Cancel':'Decline',safe(async()=>{if(await act(r.sender?'cancel':'decline',{room:r.id,rev:r.rev}))render()}),'.sm'));
+    };
+    const past=await rpc('history',{page_index:0});
+    return h('div',0,panel('Trades',h('p.dim',0,'To start one, pick a player on the leaderboard.'),h('.list',0,me.rooms.filter(r=>r.status!=='completed').map(row))),
+      panel('History',h('.list',0,past.map(row)),!past.length&&h('p.dim',0,'Nothing yet.')));
+  },
+  leaderboard:async()=>{
+    if(!user)return needLogin('Leaderboard');
+    const list=h('.list');let t;
+    const load=safe(async q=>{
+      const l=await rpc('people',{search_text:q,sort_key:'value',page_index:0});
+      list.replaceChildren(...l.map((p,i)=>h('div',{style:'cursor:pointer',onclick:()=>location.hash='player/'+p.id},
+        h('b',{style:'width:30px'},q?'':i+1),ava(p),h('b.grow',0,p.name),h('span.dim',0,p.levels+' levels'),h('b',0,num(p.value)))));
+    });
+    await load('');
+    return panel('Leaderboard',h('input',{placeholder:'Find a player',oninput:e=>{clearTimeout(t);t=setTimeout(load,300,e.target.value)}}),list);
+  },
+  player:async id=>{
+    if(!user&&id)return needLogin('Profile');
+    const mine=!id||id===String(me.id);
+    const d=mine?{id:me.id,profile:me.profile,inventory:me.inventory,opened:me.opened}:await social('profile',id);
+    const p=d.profile,inv=owned(d.inventory),pins=(p.pins||[]).map(x=>inv.find(i=>i.id===x)).filter(Boolean);
+    const top=panel(null,h('.row',0,ava(p),h('.grow',0,h('h2',{style:'margin:0'},p.name),h('.dim',0,p.bio||'')),
+      !mine&&[btn('Trade',safe(()=>offer(d.id))),btn('Message',()=>chat(d.id,p.name)),
+        me.owner&&btn('Give',()=>give({id:d.id,name:p.name}),'.go'),
+        role&&btn('Ban',safe(async()=>{const reason=prompt('Reason for ban');if(reason!=null){await rpc('manage',{operation:'ban',player:String(d.id),reason});toast('Banned')}})),
+        role&&btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:String(d.id),reason:''});toast('Unbanned')}))]),
+      h('h3',0,`${inv.length} cards, ${d.opened||0} packs opened`));
+    const show=panel('Showcase',h('.grid',0,pins.map(i=>cardEl(i.c,1,()=>modal(cardEl(i.c,1))))),!pins.length&&h('p.dim',0,mine?'Pin cards from your collection.':'Nothing pinned.'));
+    if(!mine)return h('div',0,top,show);
+    const name=h('input',{value:p.name,maxlength:18}),bio=h('input.grow',{value:p.bio||'',maxlength:80,placeholder:'Bio'});
+    const edit=panel('Edit profile',h('.row',0,name,bio,btn('Save',safe(async()=>{
+      if(name.value.trim().length<3)return toast('Name needs 3 characters.');
+      const profile={...me.profile,name:name.value.trim(),bio:bio.value.trim()};
+      if(user){if(!await act('profile',profile))return}else{me.profile=profile;save()}
+      toast('Saved');header();render();
+    }),'.go')),user&&h('p.dim',{style:'margin-top:10px'},'Player ID '+me.id),h('h3'),
+      user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
+    return h('div',0,top,show,edit);
+  },
+  messages:async()=>{
+    if(!user)return needLogin('Messages');
+    const l=await social('inbox');unread=false;header();
+    return panel('Messages',h('.list',0,l.map(m=>h('div',{style:'cursor:pointer',onclick:()=>chat(m.id,m.name)},ava(m),h('.grow',0,h('b',0,m.name),h('.dim',0,m.body)),m.unread&&h('i.dot')))),
+      !l.length&&h('p.dim',0,'No messages. Open a player to send one.'));
+  }
+};
+function tick(){
+  for(const u of document.querySelectorAll('[data-pack]')){const k=u.dataset.pack,w=user&&k!=='extreme'?-1:wait(k);u.textContent=w<0?'Offline only':w?clock(w):'Ready'}
+  const b=$('#open');if(!b)return;const w=wait();
+  if(user&&PACKS[sel][0]!=='extreme'){b.disabled=true;b.textContent='Not on the server yet';return}
+  b.disabled=!!w;b.textContent=w?'Next pack in '+clock(w):'Open free pack';
+}
+const route=()=>location.hash.slice(1).split('/');
+function header(){
+  const cur=route()[0]||'home';
+  $('#nav').replaceChildren(...['home','collection','trades','leaderboard','messages'].map(p=>h('a'+(p===cur?'.on':''),{href:'#'+p},p[0].toUpperCase()+p.slice(1),p==='messages'&&unread&&h('i.dot'))));
+  $('#me').replaceChildren(h('a.pill',{href:'#player'},me.profile.name));
+}
+let turn=0;
+async function render(){
+  const t=++turn,[p,id]=route();header();
+  try{const el=await (PAGES[p]||PAGES.home)(id);if(t===turn)$('#main').replaceChildren(el)}
+  catch(e){fail(e)}
+}
+async function start(){
+  loadCatalog(window.CAT);
+  try{
+    const session=db&&(await db.auth.getSession()).data.session;
+    if(session){
+      await refresh();user=session.user.id;
+      role=await rpc('role').catch(()=>null);
+      const check=async()=>{try{const l=await social('inbox'),u=l.some(m=>m.unread);if(u!==unread){unread=u;header()}}catch{}};
+      check();setInterval(check,30000);
+    }
+  }catch(e){fail(e);me=null}
+  if(!user||!me){user=null;loadCatalog(window.CAT);me=localState()}
+  addEventListener('hashchange',()=>{$('#dlg').close();render()});
+  setInterval(tick,1000);
+  render();
+}
+start();
