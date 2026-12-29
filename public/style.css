@@ -127,3 +127,13 @@ button.go{background:#ff1f45}
 .deck .pack:nth-child(4){--i:1}
 .deck .pack:nth-child(5){--i:2}
 .plate>*{flex:none}.t-full .sig{top:56cqw}.plate .by{line-height:1.35}
+
+.tag{font-size:10px;margin-left:5px;padding:1px 5px;border-radius:4px;background:#ff1f45;color:#fff;vertical-align:middle}
+.clan{color:#9d9ca5}
+img.ava{object-fit:cover;border-radius:50%}
+.pill .ava{width:20px;height:20px;margin-right:6px;vertical-align:middle}
+.grad{background:linear-gradient(90deg,var(--a),var(--b),var(--a)) 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:grad 2s linear infinite}
+@keyframes grad{to{background-position:200% 0}}
+.g-fire{--a:#ff3b30;--b:#ffcc00}.g-ocean{--a:#0a84ff;--b:#64ffda}.g-toxic{--a:#39ff14;--b:#d4ff00}.g-sunset{--a:#ff2d9a;--b:#ff9500}
+.g-galaxy{--a:#7b2ff7;--b:#00d4ff}.g-gold{--a:#c9961a;--b:#fff1a8}.g-candy{--a:#ff6ec7;--b:#7ee8fa}
+.g-rainbow{background-image:linear-gradient(90deg,red,orange,yellow,lime,cyan,blue,magenta,red)}

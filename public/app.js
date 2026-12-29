@@ -19,7 +19,7 @@ const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
 const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
 const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
-const ERR={INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
+const ERR={NEED_POINTS:'You need 10 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
 const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
 
@@ -127,11 +127,10 @@ const owned=inv=>inv.map(i=>({...i,c:card(i.id,i.key)})).filter(i=>i.c&&i.n>0).s
 let opening=false;
 async function open(){
   const pk=PACKS[sel][0];
-  if(user&&pk!=='extreme')return toast('This pack isn\'t on the server yet.');
   if(opening||wait())return;opening=true;
   try{
   let items;
-  if(user){const r=await act('open',{pack:'extreme',count:1});if(!r)return;items=r.items}
+  if(user){const r=await act('open',{pack:pk});if(!r)return;items=r.items}
   else{
     me.opened++;items=[];
     const owns=new Set(me.inventory.map(v=>v.id)),all=[...CARDS.values()].filter(c=>(c.pack||'extreme')===pk);
@@ -217,7 +216,7 @@ function give(p){
     res=h('select'),mu=h('select'),ed=h('select');
   const opts=(s,l)=>s.append(h('option',{value:''},'Normal'),...l.map(x=>h('option',{value:x[0]},x[1])));
   opts(mu,RULES.mutations);opts(ed,RULES.editions);
-  search.oninput=()=>res.replaceChildren(...[...CARDS.values()].filter(c=>!c.pack&&c.name.toLowerCase().includes(search.value.toLowerCase())).slice(0,25).map(c=>h('option',{value:c.id},c.name)));
+  search.oninput=()=>res.replaceChildren(...[...CARDS.values()].filter(c=>c.name.toLowerCase().includes(search.value.toLowerCase())).slice(0,25).map(c=>h('option',{value:c.id},c.name)));
   search.oninput();
   modal(h('h2',0,'Give to '+p.name),
     h('.row',0,amount,btn('Give coins',safe(async()=>{if(!(+amount.value>0))return;if(await act('gift',{player:p.id,coins:String(Math.floor(+amount.value))}))toast('Sent')}),'.go')),
@@ -230,9 +229,27 @@ function signIn(){
   if(!db)return toast('Sign in works once the site is hosted.');
   db.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});
 }
-const ava=p=>h('.ava',{style:'background:'+(/^#\w{6}$/.test(p.accent)?p.accent:'#9d9ca5')},(p.name||'?')[0].toUpperCase());
+const ava=p=>/^https:\/\/cdn\.discordapp\.com\//.test(p.avatar)?h('img.ava',{src:p.avatar,alt:''}):h('.ava',{style:'background:#9d9ca5'},(p.name||'?')[0].toUpperCase());
+const GRADS=['fire','ocean','toxic','sunset','galaxy','gold','candy','rainbow'];
+const nameEl=p=>h('span',0,p.clan&&h('span.clan',0,'['+p.clan+'] '),h('span'+(GRADS.includes(p.grad)?'.grad.g-'+p.grad:''),0,p.name),p.num===1&&[h('span.tag',0,'OWNER'),h('span.tag',0,'ADMIN')]);
+const questText=q=>q.pack?'Open '+q.goal+' '+q.pack+' demon pack'+(q.goal>1?'s':''):'Pull '+q.goal+' cards that are '+RULES.names[q.minr]+' or better';
 
 const PAGES={
+  quests:async()=>{
+    await refresh();
+    return h('div',0,panel('Quests',h('p.dim',0,'You have '+me.points+' points. A finished quest is replaced right away. Every 5 points earned unlocks a name gradient.'),
+      h('.list',0,me.quests.map(q=>h('div',0,h('.grow',0,h('b',0,questText(q)),h('.dim',0,q.done+' / '+q.goal)),h('b',0,'+'+q.diff))))),
+      panel('Name gradients',h('.row',0,me.grads.map(g=>btn(h('span.grad.g-'+g,0,g),safe(async()=>{await rpc('clan',{operation:'equip',value:g});await refresh();render()}),'.sm'+(me.profile.grad===g?'.go':''))),
+        me.profile.grad&&btn('None',safe(async()=>{await rpc('clan',{operation:'equip',value:''});await refresh();render()}),'.sm')),!me.grads.length&&h('p.dim',0,'None unlocked yet.')));
+  },
+  clans:async()=>{
+    const l=await rpc('clan',{operation:'list'});await refresh();
+    const go=(operation,value)=>safe(async()=>{await rpc('clan',{operation,value});await refresh();render()}),mine=l.some(c=>c.mine),name=h('input.grow',{maxlength:12,placeholder:'Clan name'});
+    return panel('Clans',h('p.dim',0,'Each week the top 3 clans rank up and every member gets a random Transcendent card. You have '+me.points+' points.'),
+      !mine&&h('.row',0,name,btn('Create (10 points)',()=>go('create',name.value)(),'.go')),
+      h('.list',0,l.map((c,i)=>h('div',0,h('b',0,i+1),h('.grow',0,h('b',0,c.name),h('.dim',0,'Rank '+c.rank+', '+c.members+' members')),h('b',0,c.points+' pts this week'),
+        c.mine?btn('Leave',go('leave'),'.sm'):!mine&&btn('Join',go('join',String(c.id)),'.sm')))));
+  },
   home:()=>{
     const packs=PACKS.map(([key,label,color],i)=>{
       const face=h('img.face',{alt:'',src:key==='extreme'?'f/demon.png':'f/demon-'+key+'.png'});
@@ -286,7 +303,7 @@ const PAGES={
     const load=safe(async q=>{
       const l=await rpc('people',{search_text:q,sort_key:'value',page_index:0});
       list.replaceChildren(...l.map((p,i)=>h('div',{style:'cursor:pointer',onclick:()=>location.hash='player/'+p.id},
-        h('b',{style:'width:30px'},q?'':i+1),ava(p),h('b.grow',0,p.name),h('span.dim',0,p.levels+' levels'),h('b',0,num(p.value)))));
+        h('b',{style:'width:30px'},q?'':i+1),ava(p),h('b.grow',0,nameEl(p)),h('span.dim',0,p.levels+' levels'),h('b',0,num(p.value)))));
     });
     await load('');
     return panel('Leaderboard',h('input',{placeholder:'Find a player',oninput:e=>{clearTimeout(t);t=setTimeout(load,300,e.target.value)}}),list);
@@ -296,7 +313,7 @@ const PAGES={
     const mine=!id||id===String(me.id);
     const d=mine?{id:me.id,profile:me.profile,inventory:me.inventory,opened:me.opened}:await social('profile',id);
     const p=d.profile,inv=owned(d.inventory),pins=(p.pins||[]).map(x=>inv.find(i=>i.id===x)).filter(Boolean);
-    const top=panel(null,h('.row',0,ava(p),h('.grow',0,h('h2',{style:'margin:0'},p.name),h('.dim',0,p.bio||'')),
+    const top=panel(null,h('.row',0,ava(p),h('.grow',0,h('h2',{style:'margin:0'},nameEl(p)),h('.dim',0,p.bio||'')),
       !mine&&[btn('Trade',safe(()=>offer(d.id))),btn('Message',()=>chat(d.id,p.name)),
         me.owner&&btn('Give',()=>give({id:d.id,name:p.name}),'.go'),
         role&&btn('Ban',safe(async()=>{const reason=prompt('Reason for ban');if(reason!=null){await rpc('manage',{operation:'ban',player:String(d.id),reason});toast('Banned')}})),
@@ -304,15 +321,24 @@ const PAGES={
       h('h3',0,`${inv.length} cards, ${d.opened||0} packs opened`));
     const show=panel('Showcase',h('.grid',0,pins.map(i=>cardEl(i.c,1,()=>modal(cardEl(i.c,1))))),!pins.length&&h('p.dim',0,mine?'Pin cards from your collection.':'Nothing pinned.'));
     if(!mine)return h('div',0,top,show);
+    let admin=false;
+    if(p.num===1){
+      const id=h('input',{type:'number',min:1,value:1,placeholder:'Player ID'}),grad=h('select',0,GRADS.map(g=>h('option',{value:g},g))),pts=h('input',{type:'number',value:10});
+      const run=(cmd,value)=>rpc('admin',{cmd,target:+id.value,value});
+      admin=panel('Admin commands',h('.row',0,'Player ID',id,btn('Give coins or card',safe(async()=>give({id:await run('find',''),name:'player '+id.value})),'.sm'),
+        btn('Ban',safe(async()=>{await rpc('manage',{operation:'ban',player:await run('find',''),reason:'admin'});toast('Banned')}),'.sm'),
+        btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:await run('find',''),reason:''});toast('Unbanned')}),'.sm')),
+        h('.row',0,grad,btn('Give gradient',safe(async()=>{await run('gradient',grad.value);toast('Given')}),'.sm'),pts,btn('Give points',safe(async()=>{await run('points',pts.value);toast('Given')}),'.sm')));
+    }
     const name=h('input',{value:p.name,maxlength:18}),bio=h('input.grow',{value:p.bio||'',maxlength:80,placeholder:'Bio'});
     const edit=panel('Edit profile',h('.row',0,name,bio,btn('Save',safe(async()=>{
       if(name.value.trim().length<3)return toast('Name needs 3 characters.');
       const profile={...me.profile,name:name.value.trim(),bio:bio.value.trim()};
       if(user){if(!await act('profile',profile))return}else{me.profile=profile;save()}
       toast('Saved');header();render();
-    }),'.go')),user&&h('p.dim',{style:'margin-top:10px'},'Player ID '+me.id),h('h3'),
+    }),'.go')),user&&h('p.dim',{style:'margin-top:10px'},'Player ID '+p.num),h('h3'),
       user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
-    return h('div',0,top,show,edit);
+    return h('div',0,top,admin,show,edit);
   },
   messages:async()=>{
     if(!user)return needLogin('Messages');
@@ -322,16 +348,15 @@ const PAGES={
   }
 };
 function tick(){
-  for(const u of document.querySelectorAll('[data-pack]')){const k=u.dataset.pack,w=user&&k!=='extreme'?-1:wait(k);u.textContent=w<0?'Offline only':w?clock(w):'Ready'}
+  for(const u of document.querySelectorAll('[data-pack]')){const k=u.dataset.pack,w=wait(k);u.textContent=w?clock(w):'Ready'}
   const b=$('#open');if(!b)return;const w=wait();
-  if(user&&PACKS[sel][0]!=='extreme'){b.disabled=true;b.textContent='Not on the server yet';return}
   b.disabled=!!w;b.textContent=w?'Next pack in '+clock(w):'Open free pack';
 }
 const route=()=>location.hash.slice(1).split('/');
 function header(){
   const cur=route()[0]||'home';
-  $('#nav').replaceChildren(...['home','collection','trades','leaderboard','messages'].map(p=>h('a'+(p===cur?'.on':''),{href:'#'+p},p[0].toUpperCase()+p.slice(1),p==='messages'&&unread&&h('i.dot'))));
-  $('#me').replaceChildren(h('a.pill',{href:'#player'},me.profile.name));
+  $('#nav').replaceChildren(...['home','collection','quests','clans','trades','leaderboard','messages'].map(p=>h('a'+(p===cur?'.on':''),{href:'#'+p},p[0].toUpperCase()+p.slice(1),p==='messages'&&unread&&h('i.dot'))));
+  $('#me').replaceChildren(h('a.pill',{href:'#player'},ava(me.profile),nameEl(me.profile)));
 }
 let turn=0;
 async function render(){
@@ -349,8 +374,11 @@ async function start(){
       const check=async()=>{try{const l=await social('inbox'),u=l.some(m=>m.unread);if(u!==unread){unread=u;header()}}catch{}};
       check();setInterval(check,30000);
     }
-  }catch(e){fail(e);me=null}
-  if(!user||!me){user=null;loadCatalog(window.CAT);me=localState()}
+  }catch(e){fail(e);user=null}
+  if(!user){
+    $('#main').replaceChildren(panel('Create your account',h('p.dim',0,'Log in with Discord to play.'),h('h3'),btn('Log in with Discord',signIn,'.go')));
+    return;
+  }
   addEventListener('hashchange',()=>{$('#dlg').close();render()});
   setInterval(tick,1000);
   render();
