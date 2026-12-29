@@ -138,3 +138,4 @@ img.ava{object-fit:cover;border-radius:50%}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:1px solid #333;border-radius:8px;text-align:center}
 .tag.beta{background:#07c}.tag.developer{background:#085}
 .xp{width:100%;height:8px;accent-color:#ff1f45}
+.picked{background:#ff1f45;color:#fff}

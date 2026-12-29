@@ -19,7 +19,7 @@ const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
 const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
 const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
-const ERR={NEED_5:'You need 5 points.',NEED_POINTS:'You need 10 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
+const ERR={NEED_POINTS_GRAD:'Not enough points yet.',NEED_POINTS:'You need 10 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
 const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
 
@@ -240,7 +240,7 @@ const questText=q=>q.pack?'Open '+q.goal+' '+q.pack+' demon pack'+(q.goal>1?'s':
 const PAGES={
   quests:async()=>{
     await refresh();
-    return h('div',0,panel('Quests',h('p.dim',0,'You have '+me.points+' points. A finished quest is replaced right away. Every 5 points earned unlocks a random gradient, or buy one on your profile.'),
+    return h('div',0,panel('Quests',h('p.dim',0,'You have '+me.points+' points. A finished quest is replaced right away. Spend points on name gradients on your profile.'),
       h('.list',0,me.quests.map(q=>h('div',0,h('.grow',0,h('b',0,questText(q)),h('.dim',0,q.done+' / '+q.goal)),h('b',0,'+'+q.diff))))));
   },
   clans:async()=>{
@@ -345,11 +345,11 @@ const PAGES={
       user?btn('Sign out',async()=>{await db.auth.signOut({scope:'local'});location.reload()},'.sm'):btn('Sign in with Discord',signIn,'.sm'));
     const equip=g=>safe(async()=>{await rpc('clan',{operation:'equip',value:g});await refresh();render()});
     const gallery=panel('Name gradients',h('p.dim',0,me.grads.length+' of '+Object.keys(GRADS).length+' unlocked. You have '+me.points+' points.'),p.grad&&btn('Remove gradient',equip(''),'.sm'),
-      h('.gallery',0,Object.entries(GRADS).map(([g,v])=>{
+      h('.gallery',0,Object.entries(GRADS).map(([g,v],i)=>{
         const have=me.grads.includes(g),special=g==='beta'||g==='developer';
         return h('div.tile',0,h('small',0,v.n),h('b',0,gname(g,p.name)),
-          have?btn(p.grad===g?'Equipped':'Equip',equip(g),'.sm'+(p.grad===g?'.go':'')):special?h('span.dim',0,v.n+' rank only'):
-          btn('Unlock: 5 points',safe(async()=>{await rpc('grad',{name:g});await refresh();render()}),'.sm'));
+          have?btn(p.grad===g?'Equipped':'Equip',equip(g),'.sm'+(p.grad===g?'.picked':'')):special?h('span.dim',0,v.n+' rank only'):
+          btn('Unlock: '+(5+i)+' points',safe(async()=>{await rpc('grad',{name:g});await refresh();render()}),'.sm'));
       })));
     return h('div',0,top,admin,edit,gallery,show);
   },
