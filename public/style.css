@@ -230,3 +230,16 @@ summary{cursor:pointer;font-weight:800;font-size:17px}details[open] summary{marg
 body.newtrade #nav a[href="#trades"]::after{content:"";display:inline-block;width:8px;height:8px;margin-left:5px;border-radius:50%;background:#ff1f45}
 /* trade values */
 .worth{margin-top:6px;text-align:center;font-size:12px;color:#a9a7b0}.sum{margin-top:10px;font-weight:800}
+/* pixel pulse */
+canvas.px{image-rendering:pixelated;filter:grayscale(1) contrast(1.35);opacity:0;animation:pxpulse 2.6s ease-in-out infinite}
+@keyframes pxpulse{0%,20%,100%{opacity:0}50%,70%{opacity:1}}
+/* glitch */
+.m-glitch .fx{background:repeating-linear-gradient(#0000 0 3px,#0003 3px 4px);box-shadow:none}
+.m-glitch .fx:before,.m-glitch .fx:after{content:"";position:absolute;inset:0;opacity:0;animation:slice 3.2s steps(1) infinite}
+.m-glitch .fx:before{backdrop-filter:hue-rotate(110deg) saturate(2.5);-webkit-backdrop-filter:hue-rotate(110deg) saturate(2.5)}
+.m-glitch .fx:after{background:linear-gradient(90deg,#00fff055,#0000 40%,#ff00aa55);mix-blend-mode:screen;animation-delay:.07s}
+@keyframes slice{0%,70%,100%{opacity:0}72%{opacity:1;clip-path:inset(12% 0 78% 0);transform:translateX(-4%)}76%{opacity:1;clip-path:inset(44% 0 41% 0);transform:translateX(5%)}80%{opacity:0}84%{opacity:1;clip-path:inset(68% 0 22% 0);transform:translateX(-3%)}88%{opacity:1;clip-path:inset(27% 0 66% 0);transform:translateX(3%)}92%{opacity:0}}
+.m-glitch .pic{animation:jolt 3.2s steps(1) infinite}
+@keyframes jolt{0%,70%,92%,100%{transform:none;filter:none}72%{transform:translateX(-1.5%);filter:drop-shadow(5px 0 #ff2bbd) drop-shadow(-5px 0 #0ff)}76%{transform:translateX(1.5%)}84%{filter:drop-shadow(-4px 0 #ff2bbd) drop-shadow(4px 0 #0ff)}}
+.m-glitch .nm{animation:split 3.2s steps(1) infinite}
+@keyframes split{0%,70%,92%,100%{text-shadow:-1px 0 #0ff,1px 0 #ff2bbd;transform:none}72%,84%{text-shadow:-4px 0 #0ff,4px 0 #ff2bbd;transform:skewX(-10deg)}78%{text-shadow:3px 0 #0ff,-3px 0 #ff2bbd}}
