@@ -243,3 +243,5 @@ canvas.px{image-rendering:pixelated;filter:grayscale(1) contrast(1.35);opacity:0
 @keyframes jolt{0%,70%,92%,100%{transform:none;filter:none}72%{transform:translateX(-1.5%);filter:drop-shadow(5px 0 #ff2bbd) drop-shadow(-5px 0 #0ff)}76%{transform:translateX(1.5%)}84%{filter:drop-shadow(-4px 0 #ff2bbd) drop-shadow(4px 0 #0ff)}}
 .m-glitch .nm{animation:split 3.2s steps(1) infinite}
 @keyframes split{0%,70%,92%,100%{text-shadow:-1px 0 #0ff,1px 0 #ff2bbd;transform:none}72%,84%{text-shadow:-4px 0 #0ff,4px 0 #ff2bbd;transform:skewX(-10deg)}78%{text-shadow:3px 0 #0ff,-3px 0 #ff2bbd}}
+/* clans */
+.clanset label{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}.clanset label.check{flex-direction:row;align-items:center}

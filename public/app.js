@@ -19,7 +19,7 @@ const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
 const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
 const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
-const ERR={NEED_POINTS_GRAD:'Not enough points yet.',NEED_POINTS:'You need 50 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
+const ERR={CLAN_FULL:'That clan is full.',CLAN_CLOSED:'That clan is closed.',NEED_POINTS_GRAD:'Not enough points yet.',NEED_POINTS:'You need 50 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
 const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
 const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
 
@@ -301,11 +301,23 @@ const PAGES={
   clans:async()=>{
     if(!user)return needLogin('Clans');
     const l=await rpc('clan',{operation:'list'});await refresh();
+    const extra=await rpc('clans',{op:'list'}).catch(()=>[]),info=c=>extra.find(x=>x.id===String(c.id))||{};
     const go=(operation,value)=>safe(async()=>{await rpc('clan',{operation,value});await refresh();render()}),mine=l.some(c=>c.mine),name=h('input.grow',{maxlength:12,placeholder:'Clan name'});
+    const view=c=>safe(async()=>{
+      const x=info(c),id=String(c.id),members=await rpc('clans',{op:'view',clan:id});
+      const desc=h('input',{maxlength:120,value:x.description||''}),max=h('input',{type:'number',min:2,max:50,value:x.max||20}),open=h('input',{type:'checkbox',checked:!!x.open});
+      modal(h('h2',0,c.name),x.description&&h('p.dim',0,x.description),h('p.dim',0,members.length+' / '+(x.max||20)+' members'),
+        h('.list',0,members.map(m=>h('div',0,h('a.grow',{href:'#player/'+m.id,onclick:()=>$('#dlg').close()},m.name),m.leader&&h('span.tstate',0,'Leader'),
+          x.manage&&!m.leader&&btn('Kick',safe(async()=>{await rpc('clans',{op:'kick',clan:id,payload:{num:m.num}});toast('Kicked');await view(c)();render()}),'.sm')))),
+        x.manage&&h('.clanset',0,h('h3',0,'Clan settings'),h('label',0,'Description',desc),h('label',0,'Member limit (2 to 50)',max),h('label.check',0,open,'Anyone can join'),
+          btn('Save settings',safe(async()=>{await rpc('clans',{op:'settings',clan:id,payload:{description:desc.value,max:+max.value,open:open.checked}});$('#dlg').close();toast('Saved');render()}),'.go')));
+    });
     return panel('Clans',h('p.dim',0,'Each week the top 3 clans rank up and every member gets a random Transcendent card. You have '+me.points+' points.'),
       !mine&&h('.row',0,name,btn('Create (50 points)',()=>go('create',name.value)(),'.go')),
-      h('.list',0,l.map((c,i)=>h('div',0,h('b',0,i+1),h('.grow',0,h('b',0,c.name),h('.dim',0,'Rank '+c.rank+', '+c.members+' members')),h('b',0,c.points+' pts this week'),
-        c.mine?btn('Leave',go('leave'),'.sm'):!mine&&btn('Join',go('join',String(c.id)),'.sm')))));
+      l.map((c,i)=>{const x=info(c),full=x.max&&c.members>=x.max;return h('.trade'+(c.mine?'.incoming':''),0,h('.row',0,h('b',0,'#'+(i+1)),
+        h('.grow',0,h('b',0,c.name),h('.dim',0,'Rank '+c.rank+', '+c.members+(x.max?' / '+x.max:'')+' members, '+c.points+' pts this week'),x.description&&h('.dim',0,x.description)),
+        btn(x.manage?'View and settings':'View',view(c),'.sm'),
+        c.mine?btn('Leave',go('leave'),'.sm'):!mine&&(full?h('span.tstate',0,'Full'):x.open===false?h('span.tstate',0,'Closed'):btn('Join',go('join',String(c.id)),'.sm.go'))))}));
   },
   home:()=>{
     const packs=PACKS.map(([key,label,color],i)=>{
