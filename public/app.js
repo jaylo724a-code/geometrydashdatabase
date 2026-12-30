@@ -396,10 +396,13 @@ const PAGES={
     let manage=null;
     if(user&&me.owner&&pid!=null){
       const grid=h('.grid'),q=h('input',{placeholder:'Search cards',oninput:()=>fill()});
-      const del=i=>safe(async()=>{
-        if(!confirm('Delete 1 copy of '+i.c.name+' from '+p.name+'?'))return;
-        await rpc('cards',{target:+pid,card:String(i.id),card_key:i.key});toast('Card deleted');await refresh();render();
-      });
+      const del=i=>()=>modal(h('h2',0,'Delete?'),h('p.dim',0,i.c.name),h('.row',0,
+        btn('Delete',async()=>{
+          $('#dlg').close();
+          try{await rpc('cards',{target:+pid,card:String(i.id),card_key:i.key});toast('Card deleted');await refresh();render()}
+          catch(e){console.error(e);toast('Delete failed: '+e.message)}
+        },'.go'),
+        btn('Cancel',()=>$('#dlg').close())));
       const fill=()=>grid.replaceChildren(...inv.filter(i=>i.c.name.toLowerCase().includes(q.value.trim().toLowerCase())).map(i=>
         h('.slot',0,cardEl(i.c,1,()=>modal(cardEl(i.c,1))),h('p.dim',0,'x'+i.n),h('button.unpin',{type:'button',title:'Delete one copy',onclick:del(i)},'×'))));
       fill();manage=fold('cards','Collection, owner view ('+inv.length+')',q,h('h3'),grid);
