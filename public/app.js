@@ -203,9 +203,9 @@ function pick(title,inv,done){
 async function offer(id){
   const p=await rpc('partner',{player:id}),give=[],get=[];
   const draw=()=>{
-    const side=(label,list,inv)=>h('div',0,h('h3',0,label),h('.row',0,
-      list.map((x,i)=>btn(card(x.id,x.key).name+' ✕',()=>{list.splice(i,1);draw()},'.sm')),
-      list.length<3&&btn('+ Add',()=>pick(label,inv.map(v=>({...v,n:v.n-list.filter(x=>x.id===v.id&&x.key===v.key).length})),v=>{list.push({id:v.id,key:v.key,n:1});draw()}),'.sm')));
+    const side=(label,list,inv)=>h('.tradeside',0,h('h3',0,label+' ('+list.length+'/3)'),h('.tradecards',0,
+      list.map((x,i)=>h('.slot',0,cardEl(card(x.id,x.key),1,()=>{}),h('button.unpin',{type:'button',title:'Remove',onclick:()=>{list.splice(i,1);draw()}},'×'))),
+      list.length<3&&h('button.addslot',{type:'button',onclick:()=>pick(label,inv.map(v=>({...v,n:v.n-list.filter(x=>x.id===v.id&&x.key===v.key).length})),v=>{list.push({id:v.id,key:v.key,n:1});draw()})},'+')));
     const stack=l=>Object.values(l.reduce((o,x)=>{const k=x.id+x.key;o[k]?o[k].n++:o[k]={...x};return o},{}));
     modal(h('h2',0,'Trade with '+p.profile.name),side('You give',give,me.inventory),side('You get',get,p.inventory),h('h3'),
       h('button.go',{disabled:!give.length||!get.length,onclick:safe(async()=>{
@@ -214,16 +214,42 @@ async function offer(id){
   };
   draw();
 }
+let openChat=null;
 const chat=safe(async(id,name)=>{
-  const log=h('.chat'),input=h('input.grow',{maxlength:500,placeholder:'Message'});
+  clearInterval(chatTimer);openChat=id;
+  const log=h('.chat.bubbles'),input=h('input.grow',{maxlength:500,placeholder:'Write a message and press Enter'});
   let last='';
-  const show=list=>{const s=JSON.stringify(list);if(s===last)return;last=s;log.replaceChildren(...list.map(m=>h('p'+(m.mine?'.mine':''),0,m.body)));log.scrollTop=log.scrollHeight};
-  const send=safe(async()=>{const t=input.value.trim();if(!t)return;input.value='';show(await social('send',id,t))});
+  const show=list=>{const t=JSON.stringify(list);if(t===last)return;last=t;log.replaceChildren(...list.map(m=>h('p'+(m.mine?'.mine':''),0,m.body)),!list.length?h('p.dim',0,'Say hi!'):'');log.scrollTop=log.scrollHeight};
+  const send=async()=>{const t=input.value.trim();if(!t)return;input.value='';const temp=h('p.mine.sending',0,t);log.append(temp);log.scrollTop=log.scrollHeight;
+    try{last='';show(await social('send',id,t))}catch(e){temp.remove();input.value=t;fail(e)}};
   input.onkeydown=e=>{if(e.key==='Enter')send()};
-  modal(h('h2',0,name),log,h('.row',0,input,btn('Send',send,'.go')));
+  modal(h('.row.chathead',0,h('h2.grow',0,name),
+    btn('Profile',()=>{$('#dlg').close();location.hash='player/'+id},'.sm'),btn('Trade',safe(()=>offer(id)),'.sm')),log,h('.row',0,input,btn('Send',send,'.go')));
+  input.focus();
   show(await social('thread',id));
-  chatTimer=setInterval(async()=>{if(!$('#dlg').open||!log.isConnected)return clearInterval(chatTimer);try{show(await social('thread',id))}catch{}},5000);
+  chatTimer=setInterval(async()=>{if(!$('#dlg').open||!log.isConnected){openChat=null;return clearInterval(chatTimer)}try{show(await social('thread',id))}catch{}},3000);
 });
+const seenNote=new Set();
+function note(key,title,text,go){
+  if(seenNote.has(key))return;seenNote.add(key);
+  let box=$('#notes');if(!box){box=h('div',{id:'notes'});document.body.append(box)}
+  const el=h('button.note',{type:'button',onclick:()=>{el.remove();go()}},h('b',0,title),h('span',0,text));
+  box.append(el);while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>el.remove(),12000);
+}
+const isOpen=r=>['sent','invited','negotiating','confirming'].includes(r.status)&&r.expires>Date.now();
+async function notify(){
+  if(!user)return;
+  try{
+    const l=await social('inbox');
+    for(const m of l)if(m.unread&&String(m.id)!==String(openChat))note('m'+m.id+m.body,'Message from '+m.name,m.body,()=>chat(m.id,m.name));
+    const u=l.some(m=>m.unread);if(u!==unread){unread=u;header()}
+    await refresh();
+    const waiting=me.rooms.filter(r=>isOpen(r)&&!r.sender);
+    document.body.classList.toggle('newtrade',waiting.length>0);
+    for(const r of waiting)note('t'+r.id+r.rev,'Trade offer from '+r.name,'Click to view it',()=>{$('#dlg').close();if(location.hash==='#trades')render();else location.hash='trades'});
+  }catch{}
+}
 function give(p){
   const amount=h('input',{type:'number',min:1,placeholder:'Coins'}),search=h('input',{placeholder:'Level name'}),
     res=h('select'),mu=h('select'),ed=h('select');
@@ -304,17 +330,19 @@ const PAGES={
   trades:async()=>{
     if(!user)return needLogin('Trades');
     await refresh();
-    const names=l=>l.map(x=>card(x.id,x.key)?.name||'?').join(', ')||'nothing';
+    const items=(label,l)=>h('.tradeside',0,h('span.dim',0,label),h('.tradecards',0,l.map(x=>{const c=card(x.id,x.key);return c&&cardEl(c,x.n||1,()=>modal(cardEl(c,1)))})));
+    const act2=(op,r)=>safe(async()=>{if(await act(op,{room:r.id,rev:r.rev})){$('#dlg').close();render()}});
     const row=r=>{
-      const open=['sent','invited','negotiating','confirming'].includes(r.status)&&r.expires>Date.now();
-      return h('div',0,h('.grow',0,h('b',0,r.name),h('.dim',0,'Give: '+names(r.give)),h('.dim',0,'Get: '+names(r.get))),
-        h('span.dim',0,open?(r.sender?'waiting':'for you'):r.status),
-        open&&!r.sender&&r.status==='sent'&&btn('Accept',safe(async()=>{if(confirm('Accept this trade?')&&await act('accept',{room:r.id,rev:r.rev}))render()}),'.sm.go'),
-        open&&btn(r.sender?'Cancel':'Decline',safe(async()=>{if(await act(r.sender?'cancel':'decline',{room:r.id,rev:r.rev}))render()}),'.sm'));
+      const open=isOpen(r);
+      return h('.trade'+(open&&!r.sender?'.incoming':''),0,
+        h('.row',0,h('b.grow',0,r.name),h('span.tstate',0,open?(r.sender?'Waiting for them':'Your turn'):r.status)),
+        h('.tradegrid',0,items('You give',r.give),h('.swap',0,'⇄'),items('You get',r.get)),
+        open&&h('.row',0,!r.sender&&r.status==='sent'&&btn('Accept',()=>modal(h('h2',0,'Accept trade?'),h('.row',0,btn('Accept',act2('accept',r),'.go'),btn('Back',()=>$('#dlg').close()))),'.go'),
+          btn(r.sender?'Cancel offer':'Decline',act2(r.sender?'cancel':'decline',r),'.sm')));
     };
-    const past=await rpc('history',{page_index:0});
-    return h('div',0,panel('Trades',h('p.dim',0,'To start one, pick a player on the leaderboard.'),h('.list',0,me.rooms.filter(r=>r.status!=='completed').map(row))),
-      panel('History',h('.list',0,past.map(row)),!past.length&&h('p.dim',0,'Nothing yet.')));
+    const past=await rpc('history',{page_index:0}),live=me.rooms.filter(r=>r.status!=='completed').sort((a,b)=>(isOpen(b)&&!b.sender)-(isOpen(a)&&!a.sender));
+    return h('div',0,panel('Trades',h('p.dim',0,'To start one, open a player from the leaderboard or a chat and press Trade.'),live.map(row)),
+      panel('History',past.map(row),!past.length&&h('p.dim',0,'Nothing yet.')));
   },
   leaderboard:async()=>{
     if(!user)return needLogin('Leaderboard');
@@ -412,8 +440,8 @@ const PAGES={
   messages:async()=>{
     if(!user)return needLogin('Messages');
     const l=await social('inbox');unread=false;header();
-    return panel('Messages',h('.list',0,l.map(m=>h('div',{style:'cursor:pointer',onclick:()=>chat(m.id,m.name)},ava(m),h('.grow',0,h('b',0,m.name),h('.dim',0,m.body)),m.unread&&h('i.dot')))),
-      !l.length&&h('p.dim',0,'No messages. Open a player to send one.'));
+    return panel('Messages',l.map(m=>h('button.convo'+(m.unread?'.unread':''),{type:'button',onclick:e=>{e.currentTarget.classList.remove('unread');chat(m.id,m.name)}},ava(m),h('.grow',0,h('b',0,m.name),h('span',0,m.body)),m.unread&&h('i.dot'))),
+      !l.length&&h('p.dim',0,'No messages yet. Open a player to send one.'));
   }
 };
 function tick(){
@@ -448,6 +476,7 @@ async function start(){
   if(!user)me=localState();
   addEventListener('hashchange',()=>{$('#dlg').close();render()});
   setInterval(tick,1000);
+  notify();setInterval(notify,10000);
   setInterval(showLuck,1000);setInterval(getLuck,20000);getLuck();
   render();
   };
