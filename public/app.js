@@ -204,8 +204,8 @@ async function offer(id){
   const p=await rpc('partner',{player:id}),give=[],get=[];
   const draw=()=>{
     const side=(label,list,inv)=>h('.tradeside',0,h('h3',0,label+' ('+list.length+'/3)'),h('.tradecards',0,
-      list.map((x,i)=>h('.slot',0,cardEl(card(x.id,x.key),1,()=>{}),h('button.unpin',{type:'button',title:'Remove',onclick:()=>{list.splice(i,1);draw()}},'×'))),
-      list.length<3&&h('button.addslot',{type:'button',onclick:()=>pick(label,inv.map(v=>({...v,n:v.n-list.filter(x=>x.id===v.id&&x.key===v.key).length})),v=>{list.push({id:v.id,key:v.key,n:1});draw()})},'+')));
+      list.map((x,i)=>h('.slot',0,cardEl(card(x.id,x.key),1,()=>{}),h('button.unpin',{type:'button',title:'Remove',onclick:()=>{list.splice(i,1);draw()}},'×'),worthTag(card(x.id,x.key)))),
+      list.length<3&&h('button.addslot',{type:'button',onclick:()=>pick(label,inv.map(v=>({...v,n:v.n-list.filter(x=>x.id===v.id&&x.key===v.key).length})),v=>{list.push({id:v.id,key:v.key,n:1});draw()})},'+')),h('div.sum',0,'Total value: '+total(list)));
     const stack=l=>Object.values(l.reduce((o,x)=>{const k=x.id+x.key;o[k]?o[k].n++:o[k]={...x};return o},{}));
     modal(h('h2',0,'Trade with '+p.profile.name),side('You give',give,me.inventory),side('You get',get,p.inventory),h('h3'),
       h('button.go',{disabled:!give.length||!get.length,onclick:safe(async()=>{
@@ -237,6 +237,8 @@ function note(key,title,text,go){
   box.append(el);while(box.children.length>3)box.firstChild.remove();
   setTimeout(()=>el.remove(),12000);
 }
+const total=l=>num(l.reduce((t,x)=>t+(card(x.id,x.key)?.value||0)*(x.n||1),0));
+const worthTag=(c,n=1)=>h('div.worth',0,num(c.value*n));
 const isOpen=r=>['sent','invited','negotiating','confirming'].includes(r.status)&&r.expires>Date.now();
 async function notify(){
   if(!user)return;
@@ -330,7 +332,7 @@ const PAGES={
   trades:async()=>{
     if(!user)return needLogin('Trades');
     await refresh();
-    const items=(label,l)=>h('.tradeside',0,h('span.dim',0,label),h('.tradecards',0,l.map(x=>{const c=card(x.id,x.key);return c&&cardEl(c,x.n||1,()=>modal(cardEl(c,1)))})));
+    const items=(label,l)=>h('.tradeside',0,h('span.dim',0,label),h('.tradecards',0,l.map(x=>{const c=card(x.id,x.key);return c&&h('div',0,cardEl(c,x.n||1,()=>modal(cardEl(c,1))),worthTag(c,x.n||1))})),h('div.sum',0,'Total value: '+total(l)));
     const act2=(op,r)=>safe(async()=>{if(await act(op,{room:r.id,rev:r.rev})){$('#dlg').close();render()}});
     const row=r=>{
       const open=isOpen(r);
@@ -342,7 +344,7 @@ const PAGES={
     };
     const past=await rpc('history',{page_index:0}),live=me.rooms.filter(r=>r.status!=='completed').sort((a,b)=>(isOpen(b)&&!b.sender)-(isOpen(a)&&!a.sender));
     return h('div',0,panel('Trades',h('p.dim',0,'To start one, open a player from the leaderboard or a chat and press Trade.'),live.map(row)),
-      panel('History',past.map(row),!past.length&&h('p.dim',0,'Nothing yet.')));
+      panel('History',past.filter(r=>!isOpen(r)).map(row),!past.filter(r=>!isOpen(r)).length&&h('p.dim',0,'Nothing yet.')));
   },
   leaderboard:async()=>{
     if(!user)return needLogin('Leaderboard');
