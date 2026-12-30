@@ -218,3 +218,5 @@ summary{cursor:pointer;font-weight:800;font-size:17px}details[open] summary{marg
 .welcome{max-width:420px;margin:8vh auto;text-align:center;display:flex;flex-direction:column;gap:10px}.welcome button{width:100%;padding:13px}.welcome p{margin-bottom:8px}
 /* luck event */
 #luck{max-width:420px;margin:10px auto;padding:10px 18px;border-radius:30px;text-align:center;font-weight:800;color:#1b1a20;background:linear-gradient(90deg,#ffe27a,#fff6c2,#ffe27a)}#luck[hidden]{display:none}
+/* showcase slots */
+.slot{position:relative}.unpin{position:absolute;top:-8px;right:-8px;z-index:6;width:28px;height:28px;padding:0;border-radius:50%;background:#ff1f45;color:#fff;font-size:18px}.addslot{aspect-ratio:3/4;width:100%;border:2px dashed #ffffff33;border-radius:12px;background:#ffffff08;font-size:36px;color:#8d8b94}.addslot:hover{border-color:#ff1f45;color:#fff}

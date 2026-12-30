@@ -345,7 +345,23 @@ const PAGES={
         role&&btn('Unban',safe(async()=>{await rpc('manage',{operation:'unban',player:String(d.id),reason:''});toast('Unbanned')})))),
       h('.stats',0,stat('Level',L.n),stat('Cards',num(inv.length)),stat('Packs opened',num(d.opened||0)),stat('Card value',num(p.value||0))),
       h('.lvl',0,h('progress.xp',{value:L.xp,max:L.need}),h('span.dim',0,L.xp+' / '+L.need+' XP to level '+(L.n+1))));
-    const show=panel('Showcase',h('.grid',0,pins.map(i=>cardEl(i.c,1,()=>modal(cardEl(i.c,1))))),!pins.length&&h('p.dim',0,mine?'Pin cards from your collection.':'Nothing pinned.'));
+    const setPins=async list=>{
+      const profile={...me.profile,pins:list};
+      if(user){if(!await act('profile',profile))return false}else{me.profile=profile;save()}
+      render();return true;
+    };
+    const kept=()=>pins.map(i=>i.id);
+    const pick=()=>{
+      const seen=new Set(kept()),list=inv.filter(i=>!seen.has(i.id)&&seen.add(i.id));
+      const grid=h('.grid'),q=h('input',{placeholder:'Search your cards',oninput:()=>fill()});
+      const fill=()=>grid.replaceChildren(...list.filter(i=>i.c.name.toLowerCase().includes(q.value.trim().toLowerCase())).slice(0,60)
+        .map(i=>cardEl(i.c,1,safe(async()=>{if(await setPins([...kept(),i.id]))$('#dlg').close()}))));
+      fill();modal(h('h2',0,'Add to showcase'),q,h('h3'),list.length?grid:h('p.dim',0,'No more cards to add.'));
+    };
+    const slot=i=>h('.slot',0,cardEl(i.c,1,()=>modal(cardEl(i.c,1))),
+      mine&&h('button.unpin',{type:'button',title:'Remove from showcase',onclick:safe(()=>setPins(kept().filter(x=>x!==i.id)))},'×'));
+    const empty=mine?Array.from({length:Math.max(0,5-pins.length)},()=>h('button.addslot',{type:'button',title:'Add a card',onclick:pick},'+')):[];
+    const show=panel('Showcase',h('.grid',0,pins.map(slot),empty),!mine&&!pins.length&&h('p.dim',0,'Nothing pinned.'));
     if(!mine)return h('div',0,top,show);
     let admin=false;
     if(p.num===1){
@@ -377,7 +393,18 @@ const PAGES={
           have?btn(p.grad===g?'Equipped':'Equip',equip(g),'.sm'+(p.grad===g?'.picked':'')):special?h('span.dim',0,v.n+' rank only'):
           btn('Unlock: '+(5+i)+' points',safe(async()=>{await rpc('grad',{name:g});await refresh();render()}),'.sm'));
       })));
-    return h('div',0,top,show,edit,gallery,admin);
+    let manage=null;
+    if(user&&me.owner&&pid!=null){
+      const grid=h('.grid'),q=h('input',{placeholder:'Search cards',oninput:()=>fill()});
+      const del=i=>safe(async()=>{
+        if(!confirm('Delete 1 copy of '+i.c.name+' from '+p.name+'?'))return;
+        await rpc('cards',{target:+pid,card:String(i.id),card_key:i.key});toast('Card deleted');await refresh();render();
+      });
+      const fill=()=>grid.replaceChildren(...inv.filter(i=>i.c.name.toLowerCase().includes(q.value.trim().toLowerCase())).map(i=>
+        h('.slot',0,cardEl(i.c,1,()=>modal(cardEl(i.c,1))),h('p.dim',0,'x'+i.n),h('button.unpin',{type:'button',title:'Delete one copy',onclick:del(i)},'×'))));
+      fill();manage=fold('cards','Collection, owner view ('+inv.length+')',q,h('h3'),grid);
+    }
+    return h('div',0,top,show,edit,gallery,admin,manage);
   },
   messages:async()=>{
     if(!user)return needLogin('Messages');
