@@ -160,7 +160,7 @@ async function open(){
     save();
   }
   try{localStorage.setItem(lastKey(pk),Date.now())}catch{}
-  tick();reveal(items.map(i=>card(i.id,i.key)).filter(Boolean));
+  tick();if(user)postPulls(items);reveal(items.map(i=>card(i.id,i.key)).filter(Boolean));
   }finally{opening=false}
 }
 function reveal(cards){
@@ -175,7 +175,8 @@ function reveal(cards){
   };
   const els=cards.map(c=>cardEl(c,1,next));
   count.textContent='1 / '+cards.length;
-  box.replaceChildren(h('.stack',0,els.slice().reverse()),count,btn('Skip',summary,'.sm'));
+  const stack=h('.stack',0,els.slice().reverse());swipe(stack,next);
+  box.replaceChildren(stack,count,btn('Skip',summary,'.sm'));
   box.hidden=false;sfx('tear');
 }
 
@@ -193,7 +194,8 @@ function view(c){
         const profile={...me.profile,pins:pinned?pins.filter(x=>x!==c.id):[...pins,c.id]};
         if(user){if(!await act('profile',profile))return}else{me.profile=profile;save()}
         view(c);render();
-      }))));
+      }))),
+    h('.row',{style:'justify-content:center;margin-top:8px'},wishBtn(c)));
 }
 function pick(title,inv,done){
   const list=h('.grid'),q=h('input',{placeholder:'Search',oninput:()=>fill()});
@@ -345,6 +347,132 @@ async function showPresence(){
 }
 const heartbeat=async()=>{try{await rpc('ping')}catch{}await showPresence()};
 
+// swipe left (1) or right (-1) with a finger; the tap that ends a swipe is ignored
+function swipe(el,fn){
+  let x,y,swiped=false;
+  el.addEventListener('pointerdown',e=>{x=e.clientX;y=e.clientY;swiped=false});
+  el.addEventListener('pointerup',e=>{
+    const dx=e.clientX-x,dy=e.clientY-y;
+    if(e.pointerType!=='mouse'&&Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){swiped=true;fn(dx<0?1:-1)}
+  });
+  el.addEventListener('click',e=>{if(swiped){swiped=false;e.stopPropagation();e.preventDefault()}},true);
+}
+
+// wishlist (null until loaded, or if the server isn't set up for it)
+const WISH_MAX=12;
+let wishes=null;
+async function loadWishes(){
+  if(!user){wishes=me.wishlist||[];return}
+  try{const l=await rpc('wishlist',{player:String(me.id)});wishes=Array.isArray(l)?l:null}catch{wishes=null}
+}
+async function setWishes(list){
+  if(user)await rpc('set_wishlist',{card_ids:list});else{me.wishlist=list;save()}
+  wishes=list;
+}
+function wishBtn(c){
+  if(!wishes)return null;
+  const label=()=>wishes.includes(c.id)?'Remove from wishlist':'Add to wishlist';
+  const b=btn(label(),safe(async()=>{
+    const on=wishes.includes(c.id);
+    if(!on&&wishes.length>=WISH_MAX)return toast('Your wishlist is full ('+WISH_MAX+' cards).');
+    await setWishes(on?wishes.filter(x=>x!==c.id):[...wishes,c.id]);
+    b.textContent=label();
+    if(route()[0]==='player')render();
+  }),'.sm');
+  return b;
+}
+const preview=c=>modal(cardEl(c,1),h('.row',{style:'justify-content:center'},wishBtn(c)));
+function pickWish(){
+  const grid=h('.grid'),q=h('input',{placeholder:'Search all levels',oninput:()=>fill()});
+  const fill=()=>{
+    const text=q.value.trim().toLowerCase();
+    grid.replaceChildren(...[...CARDS.values()].filter(c=>!wishes.includes(c.id)&&c.name.toLowerCase().includes(text)).sort(order).slice(0,30)
+      .map(x=>cardEl(card(x.id),1,safe(async()=>{
+        if(wishes.length>=WISH_MAX)return toast('Your wishlist is full ('+WISH_MAX+' cards).');
+        await setWishes([...wishes,x.id]);$('#dlg').close();render();
+      }))));
+  };
+  fill();modal(h('h2',0,'Add to wishlist'),q,h('h3'),grid);
+}
+async function wishPanel(mine,playerId){
+  let list;
+  if(mine){await loadWishes();list=wishes}
+  else try{list=await rpc('wishlist',{player:String(playerId)})}catch{}
+  if(!Array.isArray(list))return null;
+  const have=new Set(me.inventory.filter(i=>i.n>0).map(i=>i.id));
+  const slots=list.map(id=>card(id)).filter(Boolean).map(c=>h('.slot',0,cardEl(c,1,()=>preview(c)),
+    mine&&h('button.unpin',{type:'button',title:'Remove from wishlist',onclick:safe(async()=>{await setWishes(wishes.filter(x=>x!==c.id));render()})},'×'),
+    !mine&&have.has(c.id)&&h('.worth.yours',0,'You have this')));
+  return panel('Wishlist',h('p.dim',0,mine?'Cards you want. Other players see this on your profile.':'Cards this player is looking for.'),
+    h('.grid',0,slots,mine&&list.length<WISH_MAX&&h('button.addslot',{type:'button',title:'Add a card',onclick:pickWish},'+')),
+    !mine&&!slots.length&&h('p.dim',0,'Nothing on it yet.'));
+}
+
+// collection progress: different levels owned out of each pack
+function progressPanel(){
+  const have=new Set(me.inventory.filter(i=>i.n>0).map(i=>i.id)),sum={};
+  for(const c of CARDS.values()){const s=sum[c.pack||'extreme']||(sum[c.pack||'extreme']={got:0,all:0});s.all++;if(have.has(c.id))s.got++}
+  return panel('Progress',h('.progress',0,PACKS.map(([key,label,color])=>{
+    const s=sum[key]||{got:0,all:0},pct=s.all?s.got/s.all*100:0;
+    return h('div',0,h('.row',0,h('b.grow',0,label),h('span.dim',0,num(s.got)+' / '+num(s.all)+' ('+(pct>0&&pct<1?'<1':Math.floor(pct))+'%)')),
+      h('.bar',0,h('i',{style:'width:'+(s.got?Math.max(1,pct):0)+'%;background:'+color})));
+  })));
+}
+
+// daily login streak, days roll over at midnight UTC
+let streak=null,streakDay='';
+const today=()=>new Date().toISOString().slice(0,10);
+async function checkStreak(){
+  const day=today();
+  if(streakDay===day)return;
+  if(user){
+    try{const r=await rpc('streak');if(!r||!r.streak)return;streak=r}catch{return}
+  }else{
+    const old=me.streak||{};
+    if(old.day!==day){
+      const yesterday=new Date(Date.now()-864e5).toISOString().slice(0,10),n=old.day===yesterday?old.streak+1:1,reward=100*Math.min(n,7);
+      me.streak={day,streak:n,best:Math.max(n,old.best||0)};spend(reward);save();
+      toast('Day '+n+' streak: +'+reward+' coins');
+    }
+    streak=me.streak;
+  }
+  streakDay=day;showStreak();
+}
+function showStreak(){
+  const el=$('#streak');if(!el)return;
+  el.hidden=!streak;if(!streak)return;
+  const n=streak.streak,lit=(n-1)%7+1;
+  el.replaceChildren(h('.row',0,h('b.grow',0,'Daily streak: '+n+(n===1?' day':' days')),h('span.dim',0,'Best: '+streak.best)),
+    h('.days',0,[1,2,3,4,5,6,7].map(d=>h('span'+(d<=lit?'.lit':''),0,d))),
+    h('p.dim',0,user?'Come back tomorrow to keep it going.':'Come back tomorrow for more coins (up to 700 a day).'));
+}
+
+// live pull feed: the best rarities players are pulling
+const FEED_MIN_RARITY=4;
+let feed=null;
+function drawFeed(){
+  const el=$('#feed');if(!el)return;
+  const rows=(feed||[]).map(p=>({...p,c:card(p.card_id,p.card_key)})).filter(p=>p.c&&p.c.r>=FEED_MIN_RARITY).slice(0,8);
+  el.hidden=!feed;
+  el.replaceChildren(h('h2',0,'Live pulls'),h('.list',0,rows.map(p=>h('div.pull',0,
+    h('.grow',0,h('a',{href:'#player/'+p.player_id},h('b',0,p.name)),' pulled a ',h('span.rare.r'+p.c.r,0,RULES.names[p.c.r]),' ',
+      h('button.link',{type:'button',onclick:()=>preview(p.c)},p.c.name)),
+    h('span.dim',0,p.seconds_ago<60?'just now':ago(p.seconds_ago))))),
+    ...(rows.length?[]:[h('p.dim',0,'No big pulls yet. Open a pack!')]));
+}
+async function loadFeed(){
+  if(!user||!$('#feed'))return;
+  try{const l=await rpc('feed');if(!Array.isArray(l))return;feed=l}catch{return}
+  drawFeed();
+}
+async function postPulls(items){
+  for(const i of items){
+    const c=card(i.id,i.key);
+    if(c&&c.r>=FEED_MIN_RARITY)try{await rpc('post_pull',{card_id:String(i.id),card_key:i.key||'|'})}catch{}
+  }
+  loadFeed();
+}
+
 const PAGES={
   quests:async()=>{
     if(!user)return needLogin('Quests');
@@ -384,15 +512,18 @@ const PAGES={
       packs.forEach((p,i)=>{const d=(i-sel+7)%5-2;p.classList.toggle('on',!d);p.style.setProperty('--i',d);p.style.setProperty('--a',Math.abs(d))});
       const [key,label]=PACKS[sel];
       const all=[...CARDS.values()].filter(c=>(c.pack||'extreme')===key);title.textContent=num(all.length)+' levels in the '+label+' pack';
-      inside.replaceChildren(...all.sort(order).slice(0,8).map(c=>{const k=card(c.id);return cardEl(k,1,()=>modal(cardEl(k,1)))}));
+      inside.replaceChildren(...all.sort(order).slice(0,8).map(c=>{const k=card(c.id);return cardEl(k,1,()=>preview(k))}));
       tick();
     }
     const move=n=>{sel=(sel+n+5)%5;sfx('click');place()};
+    const deck=h('.deck',0,packs,btn('‹',()=>move(-1),'.arrow.l'),btn('›',()=>move(1),'.arrow.r'));
+    swipe(deck,move);
     const el=h('div',0,
-      h('.panel.home',0,h('.deck',0,packs,btn('‹',()=>move(-1),'.arrow.l'),btn('›',()=>move(1),'.arrow.r')),
-        h('button.go',{id:'open',type:'button',onclick:safe(open)})),
+      h('.panel.home',0,deck,h('button.go',{id:'open',type:'button',onclick:safe(open)})),
+      h('.panel',{id:'streak',hidden:true}),
+      user&&h('.panel',{id:'feed',hidden:true}),
       h('.panel',0,title,inside));
-    setTimeout(place);return el;
+    setTimeout(()=>{place();showStreak();drawFeed();loadFeed()});return el;
   },
   collection:()=>{
     const grid=h('.grid'),q=h('input.grow',{placeholder:'Search levels',oninput:()=>fill()}),
@@ -403,7 +534,7 @@ const PAGES={
       grid.replaceChildren(...l.slice(0,max).map(i=>cardEl(i.c,i.n,()=>view(i.c))));more.hidden=l.length<=max;
     };
     fill();
-    return panel('Collection',h('.row',0,q,rar),h('h3'),grid,!me.inventory.length&&h('p.dim',0,'No cards yet.'),h('h3'),more);
+    return h('div',0,progressPanel(),panel('Collection',h('.row',0,q,rar),h('h3'),grid,!me.inventory.length&&h('p.dim',0,'No cards yet.'),h('h3'),more));
   },
   trades:async()=>{
     if(!user)return needLogin('Trades');
@@ -469,7 +600,8 @@ const PAGES={
       mine&&h('button.unpin',{type:'button',title:'Remove from showcase',onclick:safe(()=>setPins(kept().filter(x=>x!==i.id)))},'×'));
     const empty=mine?Array.from({length:Math.max(0,5-pins.length)},()=>h('button.addslot',{type:'button',title:'Add a card',onclick:pick},'+')):[];
     const show=panel('Showcase',h('.grid',0,pins.map(slot),empty),!mine&&!pins.length&&h('p.dim',0,'Nothing pinned.'));
-    if(!mine)return h('div',0,top,show);
+    const wanted=await wishPanel(mine,d.id);
+    if(!mine)return h('div',0,top,show,wanted);
     let admin=false;
     if(p.num===1){
       const id=h('input',{type:'number',min:1,value:1,placeholder:'Player ID'}),grad=h('select',0,Object.keys(GRADS).filter(g=>g!=='beta'&&g!=='developer').map(g=>h('option',{value:g},GRADS[g].n))),pts=h('input',{type:'number',value:10});
@@ -514,7 +646,7 @@ const PAGES={
         h('.slot',0,cardEl(i.c,1,()=>modal(cardEl(i.c,1))),h('p.dim',0,'x'+i.n),h('button.unpin',{type:'button',title:'Delete one copy',onclick:del(i)},'×'))));
       fill();manage=fold('cards','Collection, owner view ('+inv.length+')',q,h('h3'),grid);
     }
-    return h('div',0,top,show,edit,gallery,admin,manage);
+    return h('div',0,top,show,wanted,edit,gallery,admin,manage);
   },
   messages:async()=>{
     if(!user)return needLogin('Messages');
@@ -560,6 +692,8 @@ async function start(){
   setInterval(tick,1000);
   notify();setInterval(notify,10000);
   setInterval(showLuck,1000);setInterval(getLuck,20000);getLuck();
+  loadWishes();checkStreak();
+  setInterval(()=>{if(!document.hidden){loadFeed();checkStreak()}},15000);
   render();
   };
   let offline=false;try{offline=!!localStorage.getItem('gd-offline')}catch{}
