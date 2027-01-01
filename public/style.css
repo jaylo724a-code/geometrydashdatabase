@@ -312,14 +312,14 @@ button.link{background:none;padding:0;font-weight:700;text-decoration:underline;
 .yours{color:#4cd471;font-weight:700}
 /* streak counter */
 .streak{white-space:nowrap;flex:none;font-size:13px}
-/* live pulls sit beside the packs when there's room */
-.homegrid>*{min-width:0}
-@media(min-width:1000px){
- .homegrid:has(>#feed:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:18px;align-items:start}
- .homegrid:has(>#feed:not([hidden]))>.panel{grid-column:1}
- .homegrid>#feed{grid-column:2!important;grid-row:1/span 2;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
- .homegrid:has(>#feed:not([hidden])) .deck{--w:min(36vh,calc((100vw - 400px)*.3),400px)}
- #feed .pull>.grow{min-width:0;flex-basis:100%}#feed .list>div{gap:2px}
+/* live pulls float in the empty right side of the pack panel, so the packs stay centred */
+.homegrid{position:relative}
+@media(min-width:1280px){
+ .homegrid>#feed{position:absolute;top:14px;right:14px;z-index:10;width:250px;max-height:min(360px,calc(100% - 28px));overflow-y:auto;padding:14px;background:#141418;border:1px solid #ffffff12}
+ .homegrid:has(>#feed:not([hidden])) .deck{--w:min(36vh,calc((100vw - 710px)/2.9),400px)}
+ .homegrid:has(>#feed:not([hidden])) .arrow.l{left:max(16px,calc(50% - var(--w)*1.45 - 68px))}
+ .homegrid:has(>#feed:not([hidden])) .arrow.r{right:max(16px,calc(50% - var(--w)*1.45 - 68px))}
+ #feed h2{font-size:16px;margin-bottom:6px}#feed .pull>.grow{min-width:0;flex-basis:100%}#feed .list>div{gap:2px;padding:8px 0}
 }
 @media(max-width:700px){.streak{padding:6px 8px;font-size:12px}#me .pill:not(.streak){flex:0 1 auto}}
 /* keep the header on one line with the streak counter */
