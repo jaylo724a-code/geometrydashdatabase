@@ -17,7 +17,8 @@ function h(tag,attrs,...kids){
 }
 const btn=(label,fn,cls='')=>h('button'+cls,{type:'button',onclick:fn},label);
 const num=n=>Math.floor(Number(n)).toLocaleString('en-US');
-const sfx=n=>{new Audio('f/'+n+'.mp3').play().catch(()=>{})};
+// dealing picks one of four card sounds so it doesn't repeat itself
+const sfx=n=>{if(n==='deal')n+=['',2,3,4][Math.random()*4|0];new Audio('f/'+n+'.mp3').play().catch(()=>{})};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
 const ERR={CLAN_FULL:'That clan is full.',CLAN_CLOSED:'That clan is closed.',NEED_POINTS_GRAD:'Not enough points yet.',NEED_POINTS:'You need 50 points.',BAD_NAME:'Pick a free name, 2 to 12 letters.',NO_PLAYER:'No player has that ID.',INSUFFICIENT_FUNDS:'Not enough coins yet.',UNAVAILABLE_CARD:'You no longer have that card.',UNAVAILABLE_ROOM:'That trade is gone.',EXPIRED:'That offer expired.',STALE_REVISION:'The offer changed, check it again.',ROOM_BUSY:'One of you already has an open trade.',BLOCKED:'You can\'t contact this player.',BANNED:'This account is banned.',TRADING_PAUSED:'Trading is paused.',MAINTENANCE:'Server is updating, try again soon.',PGRST202:'The server doesn\'t support this yet.'};
 const fail=e=>toast(ERR[e.code==='PGRST202'?e.code:e.message]||'That didn\'t work. Try again.');
