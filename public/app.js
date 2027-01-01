@@ -436,17 +436,8 @@ async function checkStreak(){
     }
     streak=me.streak;
   }
-  streakDay=day;showStreak();
+  streakDay=day;header();
 }
-function showStreak(){
-  const el=$('#streak');if(!el)return;
-  el.hidden=!streak;if(!streak)return;
-  const n=streak.streak,lit=(n-1)%7+1;
-  el.replaceChildren(h('.row',0,h('b.grow',0,'Daily streak: '+n+(n===1?' day':' days')),h('span.dim',0,'Best: '+streak.best)),
-    h('.days',0,[1,2,3,4,5,6,7].map(d=>h('span'+(d<=lit?'.lit':''),0,d))),
-    h('p.dim',0,user?'Come back tomorrow to keep it going.':'Come back tomorrow for more coins (up to 700 a day).'));
-}
-
 // live pull feed: the best rarities players are pulling
 const FEED_MIN_RARITY=4;
 let feed=null;
@@ -518,12 +509,11 @@ const PAGES={
     const move=n=>{sel=(sel+n+5)%5;sfx('click');place()};
     const deck=h('.deck',0,packs,btn('‹',()=>move(-1),'.arrow.l'),btn('›',()=>move(1),'.arrow.r'));
     swipe(deck,move);
-    const el=h('div',0,
+    const el=h('div.homegrid',0,
       h('.panel.home',0,deck,h('button.go',{id:'open',type:'button',onclick:safe(open)})),
-      h('.panel',{id:'streak',hidden:true}),
       user&&h('.panel',{id:'feed',hidden:true}),
       h('.panel',0,title,inside));
-    setTimeout(()=>{place();showStreak();drawFeed();loadFeed()});return el;
+    setTimeout(()=>{place();drawFeed();loadFeed()});return el;
   },
   collection:()=>{
     const grid=h('.grid'),q=h('input.grow',{placeholder:'Search levels',oninput:()=>fill()}),
@@ -664,7 +654,7 @@ const route=()=>location.hash.slice(1).split('/');
 function header(){
   const cur=route()[0]||'home';
   $('#nav').replaceChildren(...['home','collection','quests','clans','trades','leaderboard','messages'].map(p=>h('a'+(p===cur?'.on':''),{href:'#'+p},p[0].toUpperCase()+p.slice(1),p==='messages'&&unread&&h('i.dot'))));
-  $('#me').replaceChildren(h('a.pill',{href:'#player'},ava(me.profile),nameEl(me.profile)));
+  $('#me').replaceChildren(...[streak&&h('span.pill.streak',0,'Streak: '+streak.streak),h('a.pill',{href:'#player'},ava(me.profile),nameEl(me.profile))].filter(Boolean));
 }
 let turn=0;
 async function render(){
