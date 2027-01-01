@@ -325,6 +325,26 @@ const nameEl=p=>h('span',0,p.clan&&h('span.clan',0,'['+p.clan+'] '),gname(p.grad
 const level=(xp=0)=>{let n=1,need=100;while(xp>=need){xp-=need;n++;need+=25}return {n,xp,need}};
 const questText=q=>q.pack?'Open '+q.goal+' '+q.pack+' demon pack'+(q.goal>1?'s':''):'Pull '+q.goal+' cards that are '+RULES.names[q.minr]+' or better';
 
+// online status: every open game pings the server, which says how long ago each player was last seen
+const ONLINE_SECONDS=90;
+const ago=s=>{const [n,unit]=s<3600?[Math.floor(s/60),'minute']:s<86400?[Math.floor(s/3600),'hour']:[Math.floor(s/86400),'day'];return n+' '+unit+(n===1?'':'s')+' ago'};
+// style is 'short' (leaderboard: Online/Offline) or 'long' (profile: includes how long ago)
+const statusEl=(id,style)=>user&&h('span.status',{'data-seen':String(id),'data-style':style,hidden:true});
+async function showPresence(){
+  const els=[...document.querySelectorAll('[data-seen]')];
+  if(!user||!els.length)return;
+  let rows;try{rows=await rpc('presence',{player_ids:[...new Set(els.map(e=>e.dataset.seen))]})}catch{return}
+  if(!Array.isArray(rows))return;
+  const seen=new Map(rows.map(r=>[String(r.player_id),Number(r.seconds_ago)]));
+  for(const el of els){
+    const s=seen.get(el.dataset.seen),on=s<ONLINE_SECONDS;
+    el.textContent=on?'Online':el.dataset.style==='long'&&s!=null?'Last offline '+ago(s):'Offline';
+    if(el.dataset.style==='long'&&!on&&s!=null)el.textContent+='.';
+    el.classList.toggle('online',on);el.hidden=false;
+  }
+}
+const heartbeat=async()=>{try{await rpc('ping')}catch{}await showPresence()};
+
 const PAGES={
   quests:async()=>{
     if(!user)return needLogin('Quests');
@@ -407,8 +427,9 @@ const PAGES={
     const list=h('.list');let t;
     const load=safe(async q=>{
       const l=await rpc('people',{search_text:q,sort_key:'value',page_index:0});
-      list.replaceChildren(...l.map((p,i)=>h('div',{style:'cursor:pointer',onclick:()=>location.hash='player/'+p.id},
-        h('b',{style:'width:30px'},q?'':i+1),ava(p),h('b.grow',0,nameEl(p)),h('span.dim',0,'Level '+level(p.xp).n),h('span.dim',0,'Total card value'),h('b',0,num(p.value)))));
+      list.replaceChildren(...l.map((p,i)=>h('div.lb',{style:'cursor:pointer',onclick:()=>location.hash='player/'+p.id},
+        h('b.place',0,q?'':i+1),ava(p),h('b.grow',0,nameEl(p),statusEl(p.id,'short')),h('span.dim.lvl-n',0,'Level '+level(p.xp).n),h('span.dim.worth-label',0,'Total card value'),h('b.total',0,num(p.value)))));
+      showPresence();
     });
     await load('');
     return panel('Leaderboard',h('input',{placeholder:'Find a player',oninput:e=>{clearTimeout(t);t=setTimeout(load,300,e.target.value)}}),list);
@@ -422,7 +443,7 @@ const PAGES={
     if(pid==null)pid=await rpc('people',{search_text:p.name,sort_key:'value',page_index:0}).then(l=>l.find(x=>String(x.id)===String(d.id))?.num).catch(()=>null);
     const L=level(p.xp),stat=(label,v)=>h('div',0,h('b',0,v),h('span',0,label));
     const top=h('.panel.hero',{style:GRADS[p.grad]?'--banner:'+GRADS[p.grad].css:null},h('.banner'),
-      h('.who',0,ava(p),h('.grow',0,h('h2',0,nameEl(p)),
+      h('.who',0,ava(p),h('.grow',0,h('h2',0,nameEl(p)),statusEl(d.id,'long'),
         pid!=null&&h('button.idchip',{type:'button',title:'Copy account ID',onclick:()=>navigator.clipboard.writeText(String(pid)).then(()=>toast('ID copied'))},'ID '+pid),
         p.bio&&h('p.bio',0,p.bio)),
       !mine&&h('.row.acts',0,btn('Trade',safe(()=>offer(d.id))),btn('Message',()=>chat(d.id,p.name)),
@@ -516,7 +537,7 @@ function header(){
 let turn=0;
 async function render(){
   const t=++turn,[p,id]=route();header();
-  try{const el=await (PAGES[p]||PAGES.home)(id);if(t===turn)$('#main').replaceChildren(el)}
+  try{const el=await (PAGES[p]||PAGES.home)(id);if(t===turn){$('#main').replaceChildren(el);showPresence()}}
   catch(e){fail(e)}
 }
 async function start(){
@@ -528,6 +549,9 @@ async function start(){
       role=await rpc('role').catch(()=>null);
       const check=async()=>{try{const l=await social('inbox'),u=l.some(m=>m.unread);if(u!==unread){unread=u;header()}}catch{}};
       check();setInterval(check,30000);
+      heartbeat();setInterval(heartbeat,30000);
+      // phones pause background tabs, so check in again as soon as the player comes back
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)heartbeat()});
     }
   }catch(e){fail(e);user=null}
   const enter=()=>{

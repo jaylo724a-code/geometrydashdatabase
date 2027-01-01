@@ -256,3 +256,47 @@ canvas.gl{image-rendering:auto}
 .card.mut{--buff:var(--g)}
 .card:is(.mut,.t-full,.t-manga,.t-pixel,.t-glass,.t-signed){box-shadow:0 0 0 1px color-mix(in srgb,var(--buff) 55%,transparent),0 0 12px -2px color-mix(in srgb,var(--buff) 75%,transparent),0 10px 22px #0009;animation:buffglow 3.6s ease-in-out infinite}
 @keyframes buffglow{50%{box-shadow:0 0 0 1px var(--buff),0 0 20px 0 color-mix(in srgb,var(--buff) 60%,transparent),0 10px 22px #0009}}
+/* online status */
+.status{display:block;font-size:12px;font-weight:600;color:#8d8b94}
+.status:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#6b6a73}
+.status.online{color:#4cd471}.status.online:before{background:#4cd471}
+/* phones and small screens */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media(max-width:700px),(max-height:500px) and (pointer:coarse){
+ body{padding:0 max(10px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+ header{gap:8px;min-height:0;padding:8px 0}
+ .logo{font-size:18px;gap:6px}.logo img{width:30px}
+ .discord{width:32px;height:32px}
+ .discord{margin-right:0}#me{flex:1 1 0;min-width:0;justify-content:flex-end}#me .pill{min-width:0;max-width:100%}.pill{padding:6px 10px;min-width:0}
+ .pill>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}.pill .clan,.pill .tag{display:none}.pill .ava{flex:none;margin:0}
+ nav{order:3;width:100%;gap:4px}nav a{flex:1 1 22%;text-align:center;padding:9px 4px;font-size:13px;background:#19191e;white-space:nowrap}
+ .tag{display:inline-block;white-space:nowrap}
+ .panel{padding:12px;margin-bottom:12px}
+ .hero{padding:0}
+ #luck{margin:0 auto 10px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:4px 0}
+ .grid.inside{grid-template-columns:repeat(8,min(42%,180px));justify-content:start;gap:10px;padding:12px;margin:-8px -12px -12px;scroll-snap-type:x proximity}.grid.inside>*{scroll-snap-align:center}
+ .home{padding:28px 0 16px}
+ .deck{--w:min(52vw,40vh,240px);margin-bottom:12px}
+ .arrow{width:38px;height:38px}.arrow.l{left:6px}.arrow.r{right:6px}
+ button.go{min-width:0}.home button.go{width:calc(100% - 24px);max-width:320px}
+ button.sm{min-height:36px}
+ .row>input,.row>select{flex:1 1 130px;min-width:0}
+ .list>div.lb{display:grid;grid-template-columns:22px 34px minmax(0,1fr) auto;column-gap:10px;row-gap:0;padding:10px 0}
+ .lb>.place,.lb>.ava{grid-row:1/span 2}.lb>.place{grid-column:1}.lb>.ava{grid-column:2}
+ .lb>.grow{grid-column:3;grid-row:1/span 2;min-width:0;overflow-wrap:anywhere}
+ .lb>.total{grid-column:4;grid-row:1;text-align:right}.lb>.lvl-n{grid-column:4;grid-row:2;text-align:right}.lb>.worth-label{display:none}
+ .form{grid-template-columns:minmax(0,1fr)}.form input{width:100%;min-width:0}
+ .banner{height:76px}
+ .who{padding:0 12px;gap:8px;margin-top:-36px}.who .ava{width:72px;height:72px;font-size:28px}
+ .who>.grow{flex-basis:100%;min-width:0;padding-top:0;overflow-wrap:anywhere}.who h2{font-size:22px}
+ .acts{padding-top:0;width:100%}.acts>button{flex:1}
+ .stats{margin:14px 12px 10px;grid-template-columns:1fr 1fr}.stats div{padding:9px 0}.stats b{font-size:20px}.lvl{padding:0 12px 14px}
+ dialog{width:calc(100vw - 16px);max-height:90vh;max-height:90dvh;padding:14px}
+ dialog .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}dialog .card{width:min(222px,66vw)}
+ .chat.bubbles{height:min(45dvh,420px)}
+ #toast{width:max-content;max-width:calc(100vw - 24px);text-align:center;bottom:calc(16px + env(safe-area-inset-bottom))}
+ #notes{right:8px;left:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom))}.note{padding:9px 12px}
+}
+/* under 16px, iPhones zoom the page when a box is tapped */
+@media(pointer:coarse){input,select,textarea{font-size:16px}}
